@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Parlour Chess</string>
+    <string name="app_name">Learn Chess</string>
     <string name="in_app_title">Parlour - Learn Chess</string>
     <string name="parlor_subtitle">Guided Chess Lessons with Prof Barnaby</string>
     <string name="tab_lessons">Lessons</string>
