@@ -5,29 +5,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,18 +26,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.audio.ParlorMusicTrack
 import com.example.model.*
 import com.example.resources.Res
-import com.example.resources.choose_game_heading
-import com.example.resources.choose_rival_heading
+import com.example.resources.choose_lesson_heading
+import com.example.resources.practice_heading
 import com.example.resources.session_ledger
 import com.example.resources.table_customization
-import com.example.ui.components.GameCabinetCard
+import com.example.ui.components.LessonPathCard
 import com.example.ui.components.ParlorHeroBanner
 import com.example.ui.theme.*
 import com.example.viewmodel.ParlorUiState
@@ -54,141 +47,426 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun ParlorCabinetScreen(
+fun LessonsPathScreen(
     uiState: ParlorUiState,
-    onPlayGame: (BoardGameType) -> Unit,
-    onSelectPlayMode: (PlayMode) -> Unit,
-    onSelectRival: (RivalId) -> Unit,
+    onOpenLesson: (String) -> Unit,
+    onContinueRecommended: () -> Unit,
+    onOpenPractice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val columns = if (maxWidth >= 680.dp) 3 else 2
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(columns) }) {
-                ParlorHeroBanner(
-                    totalTally = uiState.totalTally
-                )
-            }
+    val completedIds = uiState.settings.completedLessonIds
+    val completedCount = uiState.completedLessonsCount
+    val totalCount = uiState.totalLessonsCount
+    val recommended = uiState.nextRecommendedLesson
+    val allDone = completedCount >= totalCount
+    val progressFraction = if (totalCount > 0) completedCount.toFloat() / totalCount.toFloat() else 0f
 
-            item(span = { GridItemSpan(columns) }) {
-                QuickTableSettingsStrip(
-                    playMode = uiState.settings.playMode,
-                    selectedRival = uiState.settings.selectedRivalId,
-                    onSelectPlayMode = onSelectPlayMode,
-                    onSelectRival = onSelectRival
-                )
-            }
-
-            item(span = { GridItemSpan(columns) }) {
-                Row(
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .widthIn(max = 780.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = stringResource(Res.string.choose_game_heading),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground
+                    ParlorHeroBanner(
+                        completedCount = completedCount,
+                        totalCount = totalCount
                     )
-                    Text(
-                        text = "6 Classics",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+
+                    // Prof Barnaby Welcome & Learning Path Progress Card
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("progress_summary_card"),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.2.dp, BrassGold.copy(alpha = 0.55f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(ProfBarnaby.portraitRes),
+                                    contentDescription = ProfBarnaby.DISPLAY_NAME,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .border(2.dp, BrassGold, CircleShape)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = ProfBarnaby.DISPLAY_NAME,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = ProfBarnaby.TITLE,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = when {
+                                            allDone -> "“Splendid work! Every lesson is complete—revisit any topic or join me at the Practice Table.”"
+                                            completedCount == 0 -> "“Pull up a chair! We shall begin with the 64 squares and build your chess game step by step.”"
+                                            else -> "“Fine progress—$completedCount of $totalCount lessons complete. Up next: Lesson ${recommended.number}, ${recommended.title}.”"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontStyle = FontStyle.Italic,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Curriculum Progress",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "$completedCount / $totalCount",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { progressFraction },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(50)),
+                                    color = BrassGold,
+                                    trackColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = onContinueRecommended,
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("continue_learning_button"),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = BrassGold,
+                                        contentColor = ParlorEspresso
+                                    ),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = when {
+                                            allDone -> "Review Lesson 1"
+                                            completedCount == 0 -> "Start Lesson 1"
+                                            else -> "Continue Lesson ${recommended.number}"
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenPractice,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("quick_practice_button"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("Practice", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.choose_lesson_heading),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "$totalCount Guided Lessons",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
+        LessonStage.entries.forEach { stage ->
+            val stageLessons = ChessCurriculum.lessons.filter { it.stage == stage }
+            item(key = "stage_${stage.name}") {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 780.dp)
+                            .padding(top = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stage.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stage.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            items(BoardGameType.entries, key = { it.id }) { game ->
-                GameCabinetCard(
-                    game = game,
-                    tally = uiState.sessionTallies[game],
-                    onPlay = { onPlayGame(game) }
-                )
-            }
-
-            item(span = { GridItemSpan(columns) }) {
-                Spacer(Modifier.height(12.dp))
+            items(stageLessons, key = { it.id }) { lesson ->
+                val isCompleted = lesson.id in completedIds
+                val isUpNext = !allDone && lesson.id == recommended.id
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LessonPathCard(
+                        lesson = lesson,
+                        isCompleted = isCompleted,
+                        isUpNext = isUpNext,
+                        onOpen = { onOpenLesson(lesson.id) },
+                        modifier = Modifier.widthIn(max = 780.dp)
+                    )
+                }
             }
         }
+
+        item { Spacer(Modifier.height(14.dp)) }
     }
 }
 
 @Composable
-private fun QuickTableSettingsStrip(
-    playMode: PlayMode,
-    selectedRival: RivalId,
+fun PracticeHallScreen(
+    uiState: ParlorUiState,
     onSelectPlayMode: (PlayMode) -> Unit,
-    onSelectRival: (RivalId) -> Unit
+    onSelectDifficulty: (Difficulty) -> Unit,
+    onStartPracticeMatch: () -> Unit,
+    onGoToLessons: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val settings = uiState.settings
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PlayMode.entries.forEach { mode ->
-                    PlayModeTile(
-                        mode = mode,
-                        selected = mode == playMode,
-                        onClick = { onSelectPlayMode(mode) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("mode_chip_${mode.name.lowercase()}")
-                    )
-                }
-            }
-
-            if (playMode == PlayMode.VS_RIVAL) {
+        item {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 780.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(
-                        text = "Parlour Rival Across the Table",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${selectedRival.displayName} · ${selectedRival.title}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RivalId.entries.forEach { rival ->
-                        RivalLevelChip(
-                            rival = rival,
-                            selected = rival == selectedRival,
-                            onClick = { onSelectRival(rival) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("rival_chip_${rival.id}")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(Res.string.practice_heading),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
+                        Text(
+                            text = "Apply every lesson in a full-rules chess match against ${ProfBarnaby.DISPLAY_NAME} or with a friend across the table.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Prof Barnaby Instructor Card
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("prof_barnaby_practice_card"),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.5.dp, BrassGold.copy(alpha = 0.65f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(ProfBarnaby.portraitRes),
+                                    contentDescription = ProfBarnaby.DISPLAY_NAME,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(76.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .border(2.dp, BrassGold, RoundedCornerShape(18.dp))
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = ProfBarnaby.DISPLAY_NAME,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = ProfBarnaby.TITLE,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = ProfBarnaby.BIO,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "“${ProfBarnaby.greetings.first()}”",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontStyle = FontStyle.Italic,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Practice Mode",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    PlayMode.entries.forEach { mode ->
+                                        PlayModeTile(
+                                            mode = mode,
+                                            selected = mode == settings.playMode,
+                                            onClick = { onSelectPlayMode(mode) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("mode_chip_${mode.name.lowercase()}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (settings.playMode == PlayMode.VS_INSTRUCTOR) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "${ProfBarnaby.DISPLAY_NAME}'s Playing Strength",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Difficulty.entries.forEach { level ->
+                                            DifficultyChip(
+                                                difficulty = level,
+                                                selected = level == settings.difficulty,
+                                                onClick = { onSelectDifficulty(level) },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("difficulty_chip_${level.name.lowercase()}")
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = settings.difficulty.depthLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = onStartPracticeMatch,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .testTag("start_practice_button"),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = BrassGold,
+                                    contentColor = ParlorEspresso
+                                )
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (settings.playMode == PlayMode.VS_INSTRUCTOR) {
+                                        "Play Chess vs. ${ProfBarnaby.DISPLAY_NAME}"
+                                    } else {
+                                        "Start Pass & Play Chess"
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Practice Tally Card
+                    PracticeLedgerCard(uiState = uiState)
+
+                    OutlinedButton(
+                        onClick = onGoToLessons,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Return to Guided Lessons")
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -196,11 +474,6 @@ private fun QuickTableSettingsStrip(
     }
 }
 
-/**
- * vs. Rival / Pass & Play button. A plain tile rather than a Material FilterChip: the chip drew
- * its state highlight only behind the label, which showed as a box inside the button on devices.
- * Here the whole tile is the button and the selected colour fills all of it.
- */
 @Composable
 fun PlayModeTile(
     mode: PlayMode,
@@ -219,46 +492,64 @@ fun PlayModeTile(
         border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
-                imageVector = if (mode == PlayMode.VS_RIVAL) Icons.Rounded.SmartToy else Icons.Rounded.Groups,
+                imageVector = if (mode == PlayMode.VS_INSTRUCTOR) Icons.Rounded.School else Icons.Rounded.Groups,
                 contentDescription = null,
                 tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
-            Text(
+            FitWidthText(
                 text = mode.label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
-/**
- * Rival picker tile, matching the mentor picker in Parlour - Solitaire: round portrait, short name,
- * and the rival's difficulty in parentheses underneath, e.g. "Redbeard / (Novice)".
- */
 @Composable
-fun RivalLevelChip(
-    rival: RivalId,
+private fun FitWidthText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    minScale: Float = 0.72f
+) {
+    var scale by remember(text, style) { mutableFloatStateOf(1f) }
+    Text(
+        text = text,
+        style = style.copy(fontSize = style.fontSize * scale),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && scale > minScale) {
+                scale = (scale - 0.05f).coerceAtLeast(minScale)
+            }
+        }
+    )
+}
+
+@Composable
+fun DifficultyChip(
+    difficulty: Difficulty,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(14.dp)
     Surface(
         modifier = modifier
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
+            .heightIn(min = 46.dp)
+            .clip(shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = shape,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
         border = BorderStroke(
@@ -267,75 +558,27 @@ fun RivalLevelChip(
             else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Image(
-                painter = painterResource(rival.portraitRes),
-                contentDescription = rival.displayName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, BrassGold, CircleShape)
+            Text(
+                text = difficulty.label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Column(modifier = Modifier.weight(1f)) {
-                FitWidthText(
-                    text = rival.displayName.substringAfter(" "),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface
-                )
-                FitWidthText(
-                    text = "(${rival.defaultDifficulty.label})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }
 
-/**
- * One-line text that steps its font size down until it fits the width instead of cutting off
- * with "…" (so "Redbeard" stays whole on narrow screens or with a large system font).
- */
 @Composable
-private fun FitWidthText(
-    text: String,
-    style: TextStyle,
-    color: Color,
-    minScale: Float = 0.7f
-) {
-    var scale by remember(text, style) { mutableFloatStateOf(1f) }
-    var ready by remember(text, style) { mutableStateOf(false) }
-    Text(
-        text = text,
-        style = style.copy(fontSize = style.fontSize * scale),
-        color = color,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier.drawWithContent { if (ready) drawContent() },
-        onTextLayout = { result ->
-            if (result.didOverflowWidth && scale > minScale) {
-                scale = (scale - 0.05f).coerceAtLeast(minScale)
-            } else {
-                ready = true
-            }
-        }
-    )
-}
-
-@Composable
-fun RivalsGalleryScreen(
-    uiState: ParlorUiState,
-    onSelectRival: (RivalId) -> Unit,
-    onChallengeRival: (RivalId, BoardGameType) -> Unit,
+fun ChessReferenceScreen(
+    onStartPractice: () -> Unit,
+    onContinueLessons: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -344,191 +587,42 @@ fun RivalsGalleryScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(Res.string.choose_rival_heading),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Pick who sits across the baize table. Each rival brings a signature style and witty table banter.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        items(RivalId.entries, key = { it.id }) { rival ->
-            val isSelected = uiState.settings.selectedRivalId == rival
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelectRival(rival) }
-                    .testTag("rival_card_${rival.id}"),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh
-                    else MaterialTheme.colorScheme.surfaceContainer
-                ),
-                border = BorderStroke(
-                    width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant
-                )
-            ) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 780.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(rival.portraitRes),
-                            contentDescription = rival.displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(76.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .border(2.dp, BrassGold, RoundedCornerShape(18.dp))
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = rival.displayName,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Active rival",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "(${rival.defaultDifficulty.label})",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = rival.title,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = rival.bio,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "“${rival.greetings.first()}”",
+                            text = "The Chess Rulebook",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "${ProfBarnaby.DISPLAY_NAME}'s quick reference for piece movement, special rules, and classical principles.",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Favorite: ${rival.signatureGame.title}",
-                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(
-                            onClick = { onChallengeRival(rival, rival.signatureGame) },
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .testTag("challenge_rival_${rival.id}"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BrassGold,
-                                contentColor = ParlorEspresso
-                            )
-                        ) {
-                            Icon(Icons.Rounded.SportsEsports, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Challenge")
-                        }
                     }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-fun RulebookLibraryScreen(
-    selectedGame: BoardGameType,
-    onSelectGame: (BoardGameType) -> Unit,
-    onPlayGame: (BoardGameType) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val book = ParlorRulebooks.forGame(selectedGame)
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "The Parlour Rulebook",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Official tabletop rules and veteran tips for every game in the cabinet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(BoardGameType.entries, key = { it.id }) { game ->
-                    FilterChip(
-                        selected = game == selectedGame,
-                        onClick = { onSelectGame(game) },
-                        modifier = Modifier.testTag("rulebook_tab_${game.id}"),
-                        label = { Text(game.title) }
+                    ChessReferenceContentCard(
+                        onContinueLessons = onContinueLessons,
+                        onStartPractice = onStartPractice
                     )
                 }
             }
         }
-
-        item {
-            RulebookContentCard(book = book, onPlayGame = { onPlayGame(selectedGame) })
-        }
     }
 }
 
 @Composable
-fun RulebookContentCard(
-    book: GameRulebook,
-    onPlayGame: (() -> Unit)? = null
+fun ChessReferenceContentCard(
+    onContinueLessons: (() -> Unit)? = null,
+    onStartPractice: (() -> Unit)? = null
 ) {
+    val chessFont = ParlorSymbolsFont
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -545,18 +639,18 @@ fun RulebookContentCard(
             ) {
                 Column {
                     Text(
-                        text = book.game.title,
+                        text = "Classic Chess",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${book.game.subtitle} · ${book.game.boardDescriptor}",
+                        text = "8×8 Board · Full Classical Rules",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Icon(
-                    imageVector = Icons.Rounded.MenuBook,
+                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(28.dp)
@@ -576,14 +670,67 @@ fun RulebookContentCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = book.objective,
+                        text = ChessReferenceGuide.OBJECTIVE,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
 
-            book.sections.forEach { section ->
+            // Piece Movement & Values Summary
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Pieces & Relative Values",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                ChessReferenceGuide.pieceEntries.forEach { entry ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = entry.type.displayGlyph,
+                                fontSize = 26.sp,
+                                fontFamily = chessFont,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = entry.type.displayName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = entry.relativeValue,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = entry.movementSummary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            ChessReferenceGuide.sections.forEach { section ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = section.heading,
@@ -615,12 +762,12 @@ fun RulebookContentCard(
                     )
                     Column {
                         Text(
-                            text = "Parlour Strategy Tip",
+                            text = "${ProfBarnaby.DISPLAY_NAME}'s Scholar Tip",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = book.parlorTip,
+                            text = ChessReferenceGuide.SCHOLAR_TIP,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -628,18 +775,37 @@ fun RulebookContentCard(
                 }
             }
 
-            if (onPlayGame != null) {
-                Button(
-                    onClick = onPlayGame,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("rulebook_play_button"),
-                    shape = RoundedCornerShape(14.dp)
+            if (onContinueLessons != null || onStartPractice != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Set Up ${book.game.title}")
+                    if (onContinueLessons != null) {
+                        OutlinedButton(
+                            onClick = onContinueLessons,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("reference_lessons_button"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Lessons")
+                        }
+                    }
+                    if (onStartPractice != null) {
+                        Button(
+                            onClick = onStartPractice,
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .heightIn(min = 48.dp)
+                                .testTag("rulebook_play_button"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Practice Chess")
+                        }
+                    }
                 }
             }
         }
@@ -652,272 +818,330 @@ fun TableSettingsScreen(
     onToggleDarkMode: (Boolean) -> Unit,
     onSelectFinish: (String) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
-    onToggleCheckersForcedJumps: (Boolean) -> Unit = {},
     onToggleSfx: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
     onSelectMusicTrack: (ParlorMusicTrack) -> Unit,
     onChangeMusicVolume: (Float) -> Unit,
     onChangeMusicVolumeFinished: () -> Unit = {},
     onToggleCoordinates: (Boolean) -> Unit,
-    onToggleBanter: (Boolean) -> Unit,
+    onToggleCommentary: (Boolean) -> Unit,
+    onResetProgress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val settings = uiState.settings
+    var showResetConfirm by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(Res.string.table_customization),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Tailor the baize cloth, room lighting, and parlour table comforts.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 780.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(Res.string.table_customization),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Tailor the baize cloth, room lighting, audio, and study table comforts.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-        item {
-            Text(
-                text = "Baize Tabletop Cloth",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AllTableFinishes.chunked(2).forEach { rowFinishes ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        rowFinishes.forEach { finish ->
-                            val selected = finish.id == settings.tableFinishId
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onSelectFinish(finish.id) }
-                                    .testTag("table_finish_${finish.id}"),
-                                shape = RoundedCornerShape(18.dp),
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                )
-                            ) {
-                                Column {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(54.dp)
-                                            .background(Brush.linearGradient(listOf(finish.feltTop, finish.feltBottom))),
-                                        contentAlignment = Alignment.CenterEnd
-                                    ) {
-                                        if (selected) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.CheckCircle,
-                                                contentDescription = "Selected finish",
-                                                tint = BrassGoldBright,
-                                                modifier = Modifier
-                                                    .padding(10.dp)
-                                                    .size(22.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Baize Tabletop Cloth",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AllTableFinishes.chunked(2).forEach { rowFinishes ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowFinishes.forEach { finish ->
+                                        val selected = finish.id == settings.tableFinishId
+                                        Card(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable(role = Role.RadioButton) { onSelectFinish(finish.id) }
+                                                .testTag("table_finish_${finish.id}"),
+                                            shape = RoundedCornerShape(18.dp),
+                                            border = BorderStroke(
+                                                width = if (selected) 2.dp else 1.dp,
+                                                color = if (selected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.outlineVariant
                                             )
+                                        ) {
+                                            Column {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(54.dp)
+                                                        .background(Brush.linearGradient(listOf(finish.feltTop, finish.feltBottom))),
+                                                    contentAlignment = Alignment.CenterEnd
+                                                ) {
+                                                    if (selected) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.CheckCircle,
+                                                            contentDescription = "Selected finish",
+                                                            tint = BrassGoldBright,
+                                                            modifier = Modifier
+                                                                .padding(10.dp)
+                                                                .size(22.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Column(modifier = Modifier.padding(12.dp)) {
+                                                    Text(
+                                                        text = finish.displayName,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = finish.subtitle,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            text = finish.displayName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                }
+                            }
+                        }
+                    }
+
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Row(
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Parlour Sound & Music",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            SettingsToggleRow(
+                                title = "Tabletop Sound Effects",
+                                subtitle = "Wooden chess piece knocks, captures, chimes & fanfares",
+                                checked = settings.sfxEnabled,
+                                onCheckedChange = onToggleSfx,
+                                tag = "toggle_sfx"
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            SettingsToggleRow(
+                                title = "Parlour Background Music",
+                                subtitle = "Grand Parlour Overture in menus · 6 study tracks in lessons & practice",
+                                checked = settings.musicEnabled,
+                                onCheckedChange = onToggleMusic,
+                                tag = "toggle_music"
+                            )
+                            if (settings.musicEnabled) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = settings.musicTrack == ParlorMusicTrack.SHUFFLE,
+                                        onClick = { onSelectMusicTrack(ParlorMusicTrack.SHUFFLE) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("music_track_${ParlorMusicTrack.SHUFFLE.id}"),
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Shuffle,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        label = { Text("Random Shuffle (All 6 Study Tracks)") }
+                                    )
+                                    ParlorMusicTrack.gameTracks.chunked(2).forEach { trackPair ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            trackPair.forEach { track ->
+                                                FilterChip(
+                                                    selected = settings.musicTrack == track,
+                                                    onClick = { onSelectMusicTrack(track) },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .testTag("music_track_${track.id}"),
+                                                    label = {
+                                                        Text(
+                                                            text = track.displayName,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
+                                            contentDescription = "Lower music volume",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                        Text(
-                                            text = finish.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Slider(
+                                            value = settings.musicVolume,
+                                            onValueChange = onChangeMusicVolume,
+                                            onValueChangeFinished = onChangeMusicVolumeFinished,
+                                            valueRange = 0.1f..0.9f,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("music_volume_slider")
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                            contentDescription = "Raise music volume",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
                             }
                         }
                     }
-                }
-            }
-        }
 
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Parlour Sound & Music",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            SettingsToggleRow(
+                                title = "Evening Parlour Lighting",
+                                subtitle = "Warm dark mahogany & brass lamp atmosphere",
+                                checked = settings.darkParlorMode,
+                                onCheckedChange = onToggleDarkMode,
+                                tag = "toggle_dark_parlor"
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            SettingsToggleRow(
+                                title = "Tactile Piece Haptics",
+                                subtitle = "Subtle tap feedback on moves & captures",
+                                checked = settings.hapticsEnabled,
+                                onCheckedChange = onToggleHaptics,
+                                tag = "toggle_haptics"
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            SettingsToggleRow(
+                                title = "Board Coordinates",
+                                subtitle = "Show rank (1–8) and file (a–h) labels on the chessboard",
+                                checked = settings.showCoordinates,
+                                onCheckedChange = onToggleCoordinates,
+                                tag = "toggle_coordinates"
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            SettingsToggleRow(
+                                title = "${ProfBarnaby.DISPLAY_NAME}'s Practice Commentary",
+                                subtitle = "Display ${ProfBarnaby.DISPLAY_NAME}'s remarks during practice matches",
+                                checked = settings.showCommentary,
+                                onCheckedChange = onToggleCommentary,
+                                tag = "toggle_commentary"
+                            )
+                        }
                     }
-                    SettingsToggleRow(
-                        title = "Tabletop Sound Effects",
-                        subtitle = "Wooden piece knocks, stone clinks, flips & fanfares",
-                        checked = settings.sfxEnabled,
-                        onCheckedChange = onToggleSfx,
-                        tag = "toggle_sfx"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    SettingsToggleRow(
-                        title = "Parlour Background Music",
-                        subtitle = "Grand Parlour Overture in menus · 6 randomized tracks in games",
-                        checked = settings.musicEnabled,
-                        onCheckedChange = onToggleMusic,
-                        tag = "toggle_music"
-                    )
-                    if (settings.musicEnabled) {
+
+                    // Learning Progress & Reset Card
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            FilterChip(
-                                selected = settings.musicTrack == ParlorMusicTrack.SHUFFLE,
-                                onClick = { onSelectMusicTrack(ParlorMusicTrack.SHUFFLE) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("music_track_${ParlorMusicTrack.SHUFFLE.id}"),
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text("Random Shuffle (All 6 In-Game Songs)") }
-                            )
-                            ParlorMusicTrack.gameTracks.chunked(2).forEach { trackPair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    trackPair.forEach { track ->
-                                        FilterChip(
-                                            selected = settings.musicTrack == track,
-                                            onClick = { onSelectMusicTrack(track) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("music_track_${track.id}"),
-                                            label = {
-                                                Text(
-                                                    text = track.displayName,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.VolumeDown,
-                                    contentDescription = "Lower music volume",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                Icon(Icons.Rounded.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = "Lesson Progress",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Slider(
-                                    value = settings.musicVolume,
-                                    onValueChange = onChangeMusicVolume,
-                                    onValueChangeFinished = onChangeMusicVolumeFinished,
-                                    valueRange = 0.1f..0.9f,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("music_volume_slider")
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.VolumeUp,
-                                    contentDescription = "Raise music volume",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            }
+                            Text(
+                                text = "Completed ${uiState.completedLessonsCount} of ${uiState.totalLessonsCount} chess lessons with ${ProfBarnaby.DISPLAY_NAME}.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = { showResetConfirm = true },
+                                enabled = uiState.completedLessonsCount > 0,
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .testTag("reset_progress_button")
+                            ) {
+                                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Reset Lesson Progress")
                             }
                         }
                     }
+
+                    PracticeLedgerCard(uiState = uiState)
                 }
             }
         }
+    }
 
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    SettingsToggleRow(
-                        title = "Evening Parlour Lighting",
-                        subtitle = "Warm dark mahogany & brass lamp atmosphere",
-                        checked = settings.darkParlorMode,
-                        onCheckedChange = onToggleDarkMode,
-                        tag = "toggle_dark_parlor"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    SettingsToggleRow(
-                        title = "Tactile Piece Haptics",
-                        subtitle = "Subtle wooden tap feedback on moves & captures",
-                        checked = settings.hapticsEnabled,
-                        onCheckedChange = onToggleHaptics,
-                        tag = "toggle_haptics"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    SettingsToggleRow(
-                        title = "Board Coordinates",
-                        subtitle = "Show rank & file letters on Chess and Reversi boards",
-                        checked = settings.showCoordinates,
-                        onCheckedChange = onToggleCoordinates,
-                        tag = "toggle_coordinates"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    SettingsToggleRow(
-                        title = "Checkers: Must Jump",
-                        subtitle = "When a jump is available you have to take it (standard rules). Turn off to make jumps optional.",
-                        checked = settings.checkersForcedJumps,
-                        onCheckedChange = onToggleCheckersForcedJumps,
-                        tag = "toggle_checkers_forced_jumps"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    SettingsToggleRow(
-                        title = "Rival Table Banter",
-                        subtitle = "Display character quips during matches",
-                        checked = settings.showBanter,
-                        onCheckedChange = onToggleBanter,
-                        tag = "toggle_banter"
-                    )
-                }
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("Reset all lesson progress?") },
+            text = { Text("All completed lesson badges will be cleared so you can start the curriculum fresh.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetConfirm = false
+                        onResetProgress()
+                    },
+                    modifier = Modifier.testTag("confirm_reset_progress_button")
+                ) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") }
             }
-        }
-
-        item {
-            EveningLedgerCard(uiState = uiState)
-        }
+        )
     }
 }
 
@@ -932,7 +1156,7 @@ private fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag(tag),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -947,8 +1171,8 @@ private fun SettingsToggleRow(
 }
 
 @Composable
-private fun EveningLedgerCard(uiState: ParlorUiState) {
-    val total = uiState.totalTally
+private fun PracticeLedgerCard(uiState: ParlorUiState) {
+    val total = uiState.practiceTally
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -981,7 +1205,7 @@ private fun EveningLedgerCard(uiState: ParlorUiState) {
             }
             if (total.played == 0) {
                 Text(
-                    text = "Finish a match in any of the six games to record your evening tallies here.",
+                    text = "Finish a practice chess match against ${ProfBarnaby.DISPLAY_NAME} to record your session tallies here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

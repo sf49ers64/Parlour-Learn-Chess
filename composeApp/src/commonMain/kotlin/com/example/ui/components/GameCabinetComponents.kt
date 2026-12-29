@@ -6,7 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,21 +21,24 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.model.BoardGameType
-import com.example.model.SessionTally
+import com.example.model.ChessLesson
+import com.example.model.ProfBarnaby
 import com.example.resources.Res
 import com.example.resources.cd_hero_banner
-import com.example.resources.img_parlor_hero_1797222826661
 import com.example.resources.in_app_title
+import com.example.resources.parlor_subtitle
 import com.example.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ParlorHeroBanner(
-    totalTally: SessionTally,
+    completedCount: Int,
+    totalCount: Int,
     modifier: Modifier = Modifier
 ) {
     val tableFinish = LocalTableFinish.current
@@ -45,22 +53,21 @@ fun ParlorHeroBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(216.dp)
+                .height(206.dp)
         ) {
             Image(
-                painter = painterResource(Res.drawable.img_parlor_hero_1797222826661),
+                painter = painterResource(ProfBarnaby.boardArtRes),
                 contentDescription = stringResource(Res.string.cd_hero_banner),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            // Rich atmospheric vignette for crisp typography contrast
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xAA140E0B),
+                                Color(0x99140E0B),
                                 Color(0x66140E0B),
                                 Color(0xEB150F0C)
                             )
@@ -79,128 +86,181 @@ fun ParlorHeroBanner(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (totalTally.played > 0) {
-                        Surface(
-                            color = Color(0xCC241914),
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.5f))
-                        ) {
-                            Text(
-                                text = "W ${totalTally.wins} · D ${totalTally.draws} · L ${totalTally.losses}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = BrassGoldBright,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
+                    Surface(
+                        color = Color(0xCC241914),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.6f))
+                    ) {
+                        Text(
+                            text = "$completedCount / $totalCount Lessons Complete",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BrassGoldBright,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
                     }
                 }
 
-                Text(
-                    text = stringResource(Res.string.in_app_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = WarmIvory
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(Res.string.in_app_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = WarmIvory
+                    )
+                    Text(
+                        text = stringResource(Res.string.parlor_subtitle),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = WarmSand
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun GameCabinetCard(
-    game: BoardGameType,
-    tally: SessionTally?,
-    onPlay: () -> Unit,
+fun LessonPathCard(
+    lesson: ChessLesson,
+    isCompleted: Boolean,
+    isUpNext: Boolean,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tableFinish = LocalTableFinish.current
+    val borderColor = when {
+        isUpNext -> BrassGold
+        isCompleted -> EmeraldBaizeLight.copy(alpha = 0.7f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val containerColor = when {
+        isUpNext -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onPlay)
-            .testTag("game_card_${game.id}"),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Open Lesson ${lesson.number}: ${lesson.title}",
+                onClick = onOpen
+            )
+            .testTag("lesson_card_${lesson.id}"),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(if (isUpNext) 1.8.dp else 1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isUpNext) 4.dp else 1.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Lesson number / completion emblem
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(3f / 2f)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            isCompleted -> EmeraldContainer
+                            isUpNext -> BrassGoldContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                        }
+                    )
                     .border(
-                        1.dp,
-                        tableFinish.brassTrim.copy(alpha = 0.45f),
-                        RoundedCornerShape(14.dp)
+                        width = 1.5.dp,
+                        color = when {
+                            isCompleted -> EmeraldBaizeLight
+                            isUpNext -> BrassGoldBright
+                            else -> MaterialTheme.colorScheme.outline
+                        },
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(game.thumbnailRes),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                if (tally != null && tally.wins > 0) {
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp),
-                        color = ParlorEspresso.copy(alpha = 0.88f),
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = "${tally.wins}W",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrassGoldBright,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
+                if (isCompleted) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Completed",
+                        tint = EmeraldBaizeLight,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Text(
+                        text = lesson.number.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isUpNext) BrassGoldBright else MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "LESSON ${lesson.number}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    when {
+                        isUpNext -> {
+                            Surface(
+                                color = BrassGold,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "UP NEXT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ParlorEspresso,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        isCompleted -> {
+                            Text(
+                                text = "· Completed",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldBaizeLight
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = game.category.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = game.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    text = lesson.title,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = game.tagline,
+                    text = lesson.shortSummary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    minLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 Text(
-                    text = game.boardDescriptor,
+                    text = "${lesson.exercises.size} board ${if (lesson.exercises.size == 1) "drill" else "drills"} · 1 knowledge check · ${lesson.estimatedMinutes}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            Icon(
+                imageVector = if (isUpNext) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = if (isUpNext) BrassGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

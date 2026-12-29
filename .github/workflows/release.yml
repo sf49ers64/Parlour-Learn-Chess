@@ -76,6 +76,6 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Parlour - Board Games ${{ steps.version.outputs.tag }}
+          name: Parlour - Learn Chess ${{ steps.version.outputs.tag }}
           files: Parlour-Games-${{ steps.version.outputs.tag }}.apk
           generate_release_notes: true

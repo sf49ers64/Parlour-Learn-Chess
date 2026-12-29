@@ -1,6 +1,6 @@
 {
-  "name": "Board Games",
-  "description": "A classic tabletop board game compilation inspired by vintage PC game packs, featuring Checkers, Reversi, Four in a Row, Backgammon, Yacht Dice, and Chess against witty illustrated rivals or pass-and-play.",
+  "name": "Parlour Chess",
+  "description": "An interactive chess-learning app for Android and the web guided by Prof Barnaby, featuring structured lessons, visual demonstrations, live chessboard exercises, knowledge checks, and practice matches.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

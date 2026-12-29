@@ -7,10 +7,6 @@ import kotlin.math.tanh
 
 enum class ParlorSfx {
     WOOD_PLACE,
-    DISC_FLIP,
-    DISC_DROP,
-    STONE_SOW,
-    DICE_ROLL,
     CAPTURE,
     CROWN_OR_BONUS,
     HINT_CHIME,
@@ -132,29 +128,6 @@ object ParlorSfxSynthesizer {
             ParlorSfx.WOOD_PLACE -> renderFloatBuffer(0.095f) { b ->
                 addWoodKnock(b, startSec = 0f, baseFreq = 250f, amp = 0.72f, decay = 38f)
                 addWoodKnock(b, startSec = 0.004f, baseFreq = 610f, amp = 0.34f, decay = 68f)
-            }
-            ParlorSfx.DISC_FLIP -> renderFloatBuffer(0.14f) { b ->
-                addWoodKnock(b, startSec = 0f, baseFreq = 390f, amp = 0.45f, decay = 55f)
-                addFeltNote(b, startSec = 0.025f, freq = 523.25f, duration = 0.09f, amp = 0.28f)
-                addFeltNote(b, startSec = 0.055f, freq = 659.25f, duration = 0.08f, amp = 0.24f)
-            }
-            ParlorSfx.DISC_DROP -> renderFloatBuffer(0.24f) { b ->
-                addWoodKnock(b, startSec = 0f, baseFreq = 210f, amp = 0.75f, decay = 36f)
-                addWoodKnock(b, startSec = 0.075f, baseFreq = 265f, amp = 0.46f, decay = 48f)
-                addWoodKnock(b, startSec = 0.135f, baseFreq = 320f, amp = 0.22f, decay = 62f)
-            }
-            ParlorSfx.STONE_SOW -> renderFloatBuffer(0.22f) { b ->
-                addGlassClink(b, startSec = 0f, freq = 1480f, amp = 0.38f)
-                addGlassClink(b, startSec = 0.055f, freq = 1660f, amp = 0.32f)
-                addGlassClink(b, startSec = 0.11f, freq = 1880f, amp = 0.28f)
-            }
-            ParlorSfx.DICE_ROLL -> renderFloatBuffer(0.36f) { b ->
-                addWoodKnock(b, startSec = 0.00f, baseFreq = 420f, amp = 0.48f, decay = 55f)
-                addWoodKnock(b, startSec = 0.038f, baseFreq = 560f, amp = 0.42f, decay = 62f)
-                addWoodKnock(b, startSec = 0.082f, baseFreq = 350f, amp = 0.52f, decay = 48f)
-                addWoodKnock(b, startSec = 0.130f, baseFreq = 490f, amp = 0.40f, decay = 56f)
-                addWoodKnock(b, startSec = 0.185f, baseFreq = 390f, amp = 0.32f, decay = 60f)
-                addWoodKnock(b, startSec = 0.245f, baseFreq = 460f, amp = 0.22f, decay = 70f)
             }
             ParlorSfx.CAPTURE -> renderFloatBuffer(0.18f) { b ->
                 addWoodKnock(b, startSec = 0f, baseFreq = 190f, amp = 0.75f, decay = 34f)

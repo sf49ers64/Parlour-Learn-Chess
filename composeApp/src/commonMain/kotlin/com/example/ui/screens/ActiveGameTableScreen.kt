@@ -15,7 +15,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -33,7 +36,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.*
@@ -42,9 +44,8 @@ import com.example.platform.PlatformBackHandler
 import com.example.resources.Res
 import com.example.resources.cd_back_button
 import com.example.resources.cd_rules_button
-import com.example.ui.boards.*
+import com.example.ui.boards.ChessBoardView
 import com.example.ui.theme.*
-import com.example.viewmodel.ActiveBoardState
 import com.example.viewmodel.ParlorUiState
 import com.example.viewmodel.ParlorViewModel
 import org.jetbrains.compose.resources.painterResource
@@ -54,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ActiveGameTableScreen(
     uiState: ParlorUiState,
-    activeBoard: ActiveBoardState,
+    chessState: ChessState,
     viewModel: ParlorViewModel,
     modifier: Modifier = Modifier
 ) {
@@ -70,10 +71,10 @@ fun ActiveGameTableScreen(
 
     var showExitConfirm by rememberSaveable { mutableStateOf(false) }
     fun requestExit() {
-        if (activeBoard.outcome == MatchOutcome.ONGOING) {
+        if (chessState.outcome == MatchOutcome.ONGOING && uiState.undoStack.isNotEmpty()) {
             showExitConfirm = true
         } else {
-            viewModel.exitToParlor()
+            viewModel.exitPracticeMatch()
         }
     }
 
@@ -81,8 +82,8 @@ fun ActiveGameTableScreen(
         requestExit()
     }
 
-    val canUndo = uiState.undoStack.isNotEmpty() && !uiState.isRivalThinking
-    val canHint = activeBoard.outcome == MatchOutcome.ONGOING && !uiState.isRivalThinking && !uiState.isComputingHint
+    val canUndo = uiState.undoStack.isNotEmpty() && !uiState.isInstructorThinking
+    val canHint = chessState.outcome == MatchOutcome.ONGOING && !uiState.isInstructorThinking && !uiState.isComputingHint
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -91,7 +92,7 @@ fun ActiveGameTableScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = activeBoard.gameType.title,
+                        text = "Chess Practice Table",
                         style = MaterialTheme.typography.titleLarge,
                         color = WarmIvory,
                         maxLines = 1,
@@ -114,7 +115,7 @@ fun ActiveGameTableScreen(
                     IconButton(
                         onClick = {
                             triggerTapHaptic()
-                            viewModel.undoMove()
+                            viewModel.undoPracticeMove()
                         },
                         enabled = canUndo,
                         modifier = Modifier.testTag("action_undo_button")
@@ -128,7 +129,7 @@ fun ActiveGameTableScreen(
                     IconButton(
                         onClick = {
                             triggerTapHaptic()
-                            viewModel.requestHint()
+                            viewModel.requestPracticeHint()
                         },
                         enabled = canHint,
                         modifier = Modifier.testTag("action_hint_button")
@@ -150,22 +151,22 @@ fun ActiveGameTableScreen(
                     IconButton(
                         onClick = {
                             triggerTapHaptic()
-                            viewModel.restartActiveGame()
+                            viewModel.restartPracticeMatch()
                         },
                         modifier = Modifier.testTag("action_restart_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "New game",
+                            contentDescription = "New match",
                             tint = WarmIvory
                         )
                     }
                     IconButton(
-                        onClick = { viewModel.toggleRulebookSheet(true) },
+                        onClick = { viewModel.toggleReferenceSheet(true) },
                         modifier = Modifier.testTag("game_rules_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.MenuBook,
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                             contentDescription = stringResource(Res.string.cd_rules_button),
                             tint = BrassGoldBright
                         )
@@ -196,16 +197,15 @@ fun ActiveGameTableScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (settings.showBanter) {
-                    RivalBanterPlaque(
-                        rival = settings.selectedRivalId,
+                if (settings.showCommentary) {
+                    InstructorCommentaryPlaque(
                         playMode = settings.playMode,
-                        banter = uiState.rivalBanter,
-                        isThinking = uiState.isRivalThinking,
+                        difficulty = settings.difficulty,
+                        commentary = uiState.instructorCommentary,
+                        isThinking = uiState.isInstructorThinking,
                         onOpenMatchSetup = { viewModel.toggleQuickSetupSheet(true) }
                     )
                 } else {
-                    // The banter plaque normally opens match setup; keep setup reachable without it.
                     TextButton(
                         onClick = { viewModel.toggleQuickSetupSheet(true) },
                         modifier = Modifier.testTag("game_setup_button")
@@ -217,86 +217,28 @@ fun ActiveGameTableScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Match setup", color = WarmIvory)
+                        Text("Practice setup", color = WarmIvory)
                     }
                 }
 
-                ScoreAndTurnPlaque(
-                    activeBoard = activeBoard,
-                    playMode = settings.playMode,
-                    rival = settings.selectedRivalId
+                ChessScoreAndTurnPlaque(
+                    chessState = chessState,
+                    playMode = settings.playMode
                 )
 
-                // Interactive Board
-                when (activeBoard) {
-                    is ActiveBoardState.Checkers -> CheckersBoardView(
-                        state = activeBoard.data,
-                        onCellTap = { pos ->
-                            triggerTapHaptic()
-                            viewModel.onCheckersCellTap(pos)
-                        }
-                    )
-                    is ActiveBoardState.Reversi -> ReversiBoardView(
-                        state = activeBoard.data,
-                        showCoordinates = settings.showCoordinates,
-                        onCellTap = { pos ->
-                            triggerTapHaptic()
-                            viewModel.onReversiCellTap(pos)
-                        }
-                    )
-                    is ActiveBoardState.FourInARow -> FourInARowBoardView(
-                        state = activeBoard.data,
-                        onColumnTap = { col ->
-                            triggerTapHaptic()
-                            viewModel.onFourInARowColumnTap(col)
-                        }
-                    )
-                    is ActiveBoardState.Backgammon -> BackgammonBoardView(
-                        state = activeBoard.data,
-                        playMode = settings.playMode,
-                        rival = settings.selectedRivalId,
-                        isRivalThinking = uiState.isRivalThinking,
-                        onRollDice = {
-                            triggerTapHaptic()
-                            viewModel.onBackgammonRoll()
-                        },
-                        onTargetTap = { target ->
-                            triggerTapHaptic()
-                            viewModel.onBackgammonTargetTap(target)
-                        }
-                    )
-                    is ActiveBoardState.Yahtzee -> YahtzeeTableView(
-                        state = activeBoard.data,
-                        playMode = settings.playMode,
-                        rival = settings.selectedRivalId,
-                        isRivalThinking = uiState.isRivalThinking,
-                        onRoll = {
-                            triggerTapHaptic()
-                            viewModel.onYahtzeeRoll()
-                        },
-                        onToggleHold = { idx ->
-                            triggerTapHaptic()
-                            viewModel.onYahtzeeToggleHold(idx)
-                        },
-                        onSelectCategory = { cat ->
-                            triggerTapHaptic()
-                            viewModel.onYahtzeeSelectCategory(cat)
-                        }
-                    )
-                    is ActiveBoardState.Chess -> ChessBoardView(
-                        state = activeBoard.data,
-                        showCoordinates = settings.showCoordinates,
-                        onSquareTap = { pos ->
-                            triggerTapHaptic()
-                            viewModel.onChessSquareTap(pos)
-                        },
-                        onSelectPromotion = { type ->
-                            triggerTapHaptic()
-                            viewModel.onChessPromotionSelected(type)
-                        },
-                        onDismissPromotion = { viewModel.dismissChessPromotion() }
-                    )
-                }
+                ChessBoardView(
+                    state = chessState,
+                    showCoordinates = settings.showCoordinates,
+                    onSquareTap = { pos ->
+                        triggerTapHaptic()
+                        viewModel.onPracticeSquareTap(pos)
+                    },
+                    onSelectPromotion = { type ->
+                        triggerTapHaptic()
+                        viewModel.onPracticePromotionSelected(type)
+                    },
+                    onDismissPromotion = { viewModel.dismissPracticePromotion() }
+                )
 
                 // Status ribbon
                 Surface(
@@ -305,22 +247,21 @@ fun ActiveGameTableScreen(
                     border = BorderStroke(1.dp, tableFinish.brassTrim.copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = activeBoard.statusNote,
+                        text = chessState.statusNote,
                         style = MaterialTheme.typography.labelLarge,
                         color = WarmIvory,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
                     )
                 }
 
-                // Chess: draw offer, only once either side is down to a bare king
-                val chessData = (activeBoard as? ActiveBoardState.Chess)?.data
-                if (chessData != null && ChessEngine.canOfferDraw(chessData)) {
+                // Offer Draw when either side is down to a bare king
+                if (ChessEngine.canOfferDraw(chessState)) {
                     val humanCanOffer = settings.playMode == PlayMode.PASS_AND_PLAY ||
-                        (chessData.turn == ChessColor.WHITE && !uiState.isRivalThinking)
+                        (chessState.turn == ChessColor.WHITE && !uiState.isInstructorThinking)
                     OutlinedButton(
                         onClick = {
                             triggerTapHaptic()
-                            viewModel.offerChessDraw()
+                            viewModel.offerPracticeDraw()
                         },
                         enabled = humanCanOffer,
                         border = BorderStroke(1.dp, BrassGold),
@@ -335,17 +276,15 @@ fun ActiveGameTableScreen(
                     }
                 }
 
-                // Match Outcome Celebratory Card
                 AnimatedVisibility(
-                    visible = activeBoard.outcome != MatchOutcome.ONGOING,
+                    visible = chessState.outcome != MatchOutcome.ONGOING,
                     enter = fadeIn() + slideInVertically { it / 2 }
                 ) {
                     MatchOutcomeCard(
-                        outcome = activeBoard.outcome,
+                        outcome = chessState.outcome,
                         playMode = settings.playMode,
-                        rival = settings.selectedRivalId,
-                        onRematch = { viewModel.restartActiveGame() },
-                        onExit = { viewModel.exitToParlor() }
+                        onRematch = { viewModel.restartPracticeMatch() },
+                        onExit = { viewModel.exitPracticeMatch() }
                     )
                 }
 
@@ -354,9 +293,9 @@ fun ActiveGameTableScreen(
         }
     }
 
-    if (uiState.showRulebookSheet) {
+    if (uiState.showReferenceSheet) {
         ModalBottomSheet(
-            onDismissRequest = { viewModel.toggleRulebookSheet(false) },
+            onDismissRequest = { viewModel.toggleReferenceSheet(false) },
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             Box(
@@ -366,27 +305,26 @@ fun ActiveGameTableScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .navigationBarsPadding()
             ) {
-                RulebookContentCard(book = ParlorRulebooks.forGame(activeBoard.gameType))
+                ChessReferenceContentCard()
             }
         }
     }
 
     if (uiState.pendingDrawOffer) {
-        val offerer = (activeBoard as? ActiveBoardState.Chess)?.data?.turn
-        val offererName = if (offerer == ChessColor.WHITE) "White" else "Black"
-        val answererName = if (offerer == ChessColor.WHITE) "Black" else "White"
+        val offererName = if (chessState.turn == ChessColor.WHITE) "White" else "Black"
+        val answererName = if (chessState.turn == ChessColor.WHITE) "Black" else "White"
         AlertDialog(
-            onDismissRequest = { viewModel.answerChessDraw(false) },
+            onDismissRequest = { viewModel.answerPracticeDraw(false) },
             title = { Text("$offererName offers a draw") },
             text = { Text("$answererName, pass the device back with your answer. Accept the draw?") },
             confirmButton = {
                 TextButton(
-                    onClick = { viewModel.answerChessDraw(true) },
+                    onClick = { viewModel.answerPracticeDraw(true) },
                     modifier = Modifier.testTag("accept_draw_button")
                 ) { Text("Accept") }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.answerChessDraw(false) }) { Text("Play on") }
+                TextButton(onClick = { viewModel.answerPracticeDraw(false) }) { Text("Play on") }
             }
         )
     }
@@ -394,13 +332,13 @@ fun ActiveGameTableScreen(
     if (showExitConfirm) {
         AlertDialog(
             onDismissRequest = { showExitConfirm = false },
-            title = { Text("Leave this game?") },
-            text = { Text("The game in progress will be lost.") },
+            title = { Text("Leave this practice match?") },
+            text = { Text("The chess match in progress will be reset.") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showExitConfirm = false
-                        viewModel.exitToParlor()
+                        viewModel.exitPracticeMatch()
                     },
                     modifier = Modifier.testTag("confirm_exit_button")
                 ) { Text("Leave") }
@@ -419,7 +357,7 @@ fun ActiveGameTableScreen(
             QuickMatchSetupSheet(
                 uiState = uiState,
                 onSelectMode = { viewModel.changePlayModeAndRestart(it) },
-                onSelectRival = { viewModel.setSelectedRival(it) },
+                onSelectDifficulty = { viewModel.setDifficulty(it) },
                 onToggleMusic = { viewModel.setMusicEnabled(it) },
                 onToggleSfx = { viewModel.setSfxEnabled(it) },
                 onClose = { viewModel.toggleQuickSetupSheet(false) }
@@ -429,10 +367,10 @@ fun ActiveGameTableScreen(
 }
 
 @Composable
-private fun RivalBanterPlaque(
-    rival: RivalId,
+private fun InstructorCommentaryPlaque(
     playMode: PlayMode,
-    banter: String,
+    difficulty: Difficulty,
+    commentary: String,
     isThinking: Boolean,
     onOpenMatchSetup: () -> Unit
 ) {
@@ -455,10 +393,10 @@ private fun RivalBanterPlaque(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                if (playMode == PlayMode.VS_RIVAL) {
+                if (playMode == PlayMode.VS_INSTRUCTOR) {
                     Image(
-                        painter = painterResource(rival.portraitRes),
-                        contentDescription = rival.displayName,
+                        painter = painterResource(ProfBarnaby.portraitRes),
+                        contentDescription = ProfBarnaby.DISPLAY_NAME,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(46.dp)
@@ -487,12 +425,16 @@ private fun RivalBanterPlaque(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (playMode == PlayMode.VS_RIVAL) rival.displayName else "Tabletop Pass & Play",
+                    text = if (playMode == PlayMode.VS_INSTRUCTOR) {
+                        "${ProfBarnaby.DISPLAY_NAME} (${difficulty.label})"
+                    } else {
+                        "Tabletop Pass & Play"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = BrassGoldBright
                 )
                 Text(
-                    text = if (banter.isNotBlank()) "“$banter”" else "Your move across the baize.",
+                    text = if (commentary.isNotBlank()) "“$commentary”" else "Your move across the baize.",
                     style = MaterialTheme.typography.bodySmall,
                     fontStyle = FontStyle.Italic,
                     color = WarmIvory,
@@ -503,7 +445,7 @@ private fun RivalBanterPlaque(
 
             Icon(
                 imageVector = Icons.Rounded.Tune,
-                contentDescription = "Match settings",
+                contentDescription = "Practice settings",
                 tint = WarmSand.copy(alpha = 0.72f),
                 modifier = Modifier.size(20.dp)
             )
@@ -512,62 +454,16 @@ private fun RivalBanterPlaque(
 }
 
 @Composable
-private fun ScoreAndTurnPlaque(
-    activeBoard: ActiveBoardState,
-    playMode: PlayMode,
-    rival: RivalId
+private fun ChessScoreAndTurnPlaque(
+    chessState: ChessState,
+    playMode: PlayMode
 ) {
-    val p1Name = if (playMode == PlayMode.VS_RIVAL) "You" else "Player 1"
-    val p2Name = if (playMode == PlayMode.VS_RIVAL) rival.displayName.substringBefore(" ") else "Player 2"
-
-    val (p1Label, p1Color, p1Active, p2Label, p2Color, p2Active) = when (activeBoard) {
-        is ActiveBoardState.Checkers -> {
-            val d = activeBoard.data
-            SixTuple(
-                "$p1Name · ${d.redCount}", PieceCrimson, d.turn == CheckersOwner.RED,
-                "$p2Name · ${d.blackCount}", PieceObsidianHighlight, d.turn == CheckersOwner.BLACK
-            )
-        }
-        is ActiveBoardState.Reversi -> {
-            val d = activeBoard.data
-            SixTuple(
-                "$p1Name · ${d.darkCount}", PieceObsidianHighlight, d.turn == ReversiDisc.DARK,
-                "$p2Name · ${d.lightCount}", PieceIvory, d.turn == ReversiDisc.LIGHT
-            )
-        }
-        is ActiveBoardState.FourInARow -> {
-            val d = activeBoard.data
-            SixTuple(
-                "$p1Name (Red)", PieceCrimson, d.turn == DropDisc.CRIMSON,
-                "$p2Name (Gold)", PieceGold, d.turn == DropDisc.GOLD
-            )
-        }
-        is ActiveBoardState.Backgammon -> {
-            val d = activeBoard.data
-            SixTuple(
-                "$p1Name · Off ${d.whiteBorneOff}/15", PieceIvory, d.turn == BackgammonColor.WHITE,
-                "$p2Name · Off ${d.crimsonBorneOff}/15", PieceObsidian, d.turn == BackgammonColor.CRIMSON
-            )
-        }
-        is ActiveBoardState.Yahtzee -> {
-            val d = activeBoard.data
-            SixTuple(
-                "$p1Name · ${d.p1Card.grandTotal} pts", BrassGoldBright, d.turn == YahtzeePlayer.ONE,
-                "$p2Name · ${d.p2Card.grandTotal} pts", PieceIvory, d.turn == YahtzeePlayer.TWO
-            )
-        }
-        is ActiveBoardState.Chess -> {
-            val d = activeBoard.data
-            val wMat = d.capturedByWhite.sumOf { it.materialValue / 100 }
-            val bMat = d.capturedByBlack.sumOf { it.materialValue / 100 }
-            val wSuffix = if (wMat > bMat) " +${wMat - bMat}" else ""
-            val bSuffix = if (bMat > wMat) " +${bMat - wMat}" else ""
-            SixTuple(
-                "$p1Name (White)$wSuffix", PieceIvory, d.turn == ChessColor.WHITE,
-                "$p2Name (Black)$bSuffix", PieceObsidianHighlight, d.turn == ChessColor.BLACK
-            )
-        }
-    }
+    val p1Name = if (playMode == PlayMode.VS_INSTRUCTOR) "You" else "White"
+    val p2Name = if (playMode == PlayMode.VS_INSTRUCTOR) ProfBarnaby.DISPLAY_NAME else "Black"
+    val wMat = chessState.capturedByWhite.sumOf { it.materialValue / 100 }
+    val bMat = chessState.capturedByBlack.sumOf { it.materialValue / 100 }
+    val wSuffix = if (wMat > bMat) " +${wMat - bMat}" else ""
+    val bSuffix = if (bMat > wMat) " +${bMat - wMat}" else ""
 
     Row(
         modifier = Modifier
@@ -575,14 +471,20 @@ private fun ScoreAndTurnPlaque(
             .widthIn(max = 520.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        TurnChip(p1Label, p1Color, p1Active && activeBoard.outcome == MatchOutcome.ONGOING, Modifier.weight(1f))
-        TurnChip(p2Label, p2Color, p2Active && activeBoard.outcome == MatchOutcome.ONGOING, Modifier.weight(1f))
+        TurnChip(
+            label = "$p1Name (White)$wSuffix",
+            dotColor = PieceIvory,
+            isActive = chessState.turn == ChessColor.WHITE && chessState.outcome == MatchOutcome.ONGOING,
+            modifier = Modifier.weight(1f)
+        )
+        TurnChip(
+            label = "$p2Name (Black)$bSuffix",
+            dotColor = PieceObsidianHighlight,
+            isActive = chessState.turn == ChessColor.BLACK && chessState.outcome == MatchOutcome.ONGOING,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
-
-private data class SixTuple<A, B, C, D, E, F>(
-    val a: A, val b: B, val c: C, val d: D, val e: E, val f: F
-)
 
 @Composable
 private fun TurnChip(
@@ -628,20 +530,19 @@ private fun TurnChip(
 private fun MatchOutcomeCard(
     outcome: MatchOutcome,
     playMode: PlayMode,
-    rival: RivalId,
     onRematch: () -> Unit,
     onExit: () -> Unit
 ) {
     val (headline, sub) = when (outcome) {
         MatchOutcome.PLAYER_ONE_WIN -> {
-            if (playMode == PlayMode.VS_RIVAL) "Parlour Victory!" to "You defeated ${rival.displayName}!"
-            else "Player 1 Wins!" to "A splendid tabletop victory."
+            if (playMode == PlayMode.VS_INSTRUCTOR) "Checkmate Victory!" to "You defeated ${ProfBarnaby.DISPLAY_NAME}!"
+            else "White Wins!" to "Checkmate on the practice board."
         }
         MatchOutcome.PLAYER_TWO_WIN -> {
-            if (playMode == PlayMode.VS_RIVAL) "${rival.displayName} Wins" to "Ready to demand a swift rematch?"
-            else "Player 2 Wins!" to "Well played across the board."
+            if (playMode == PlayMode.VS_INSTRUCTOR) "${ProfBarnaby.DISPLAY_NAME} Wins" to "Ready for another study match?"
+            else "Black Wins!" to "Checkmate on the practice board."
         }
-        MatchOutcome.DRAW -> "Drawn Match" to "Perfectly balanced skill on both sides."
+        MatchOutcome.DRAW -> "Drawn Match" to "Perfect equilibrium on both sides."
         MatchOutcome.ONGOING -> "" to ""
     }
 
@@ -680,7 +581,7 @@ private fun MatchOutcomeCard(
                         .heightIn(min = 48.dp)
                         .testTag("outcome_parlor_button")
                 ) {
-                    Text("Parlour Hall", color = WarmIvory)
+                    Text("Back to Study", color = WarmIvory)
                 }
                 Button(
                     onClick = onRematch,
@@ -699,13 +600,11 @@ private fun MatchOutcomeCard(
     }
 }
 
-
-
 @Composable
 private fun QuickMatchSetupSheet(
     uiState: ParlorUiState,
     onSelectMode: (PlayMode) -> Unit,
-    onSelectRival: (RivalId) -> Unit,
+    onSelectDifficulty: (Difficulty) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
     onClose: () -> Unit
@@ -718,7 +617,7 @@ private fun QuickMatchSetupSheet(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Match Setup", style = MaterialTheme.typography.headlineSmall)
+        Text("Practice Setup", style = MaterialTheme.typography.headlineSmall)
 
         Text("Parlour Audio", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -742,7 +641,7 @@ private fun QuickMatchSetupSheet(
                 label = { Text("Sound FX") },
                 leadingIcon = {
                     Icon(
-                        imageVector = if (settings.sfxEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        imageVector = if (settings.sfxEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -750,7 +649,7 @@ private fun QuickMatchSetupSheet(
             )
         }
 
-        Text("Play Mode (starts fresh match)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Practice Mode (starts fresh match)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayMode.entries.forEach { mode ->
                 PlayModeTile(
@@ -762,14 +661,14 @@ private fun QuickMatchSetupSheet(
             }
         }
 
-        if (settings.playMode == PlayMode.VS_RIVAL) {
-            Text("Opponent Across the Table", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (settings.playMode == PlayMode.VS_INSTRUCTOR) {
+            Text("${ProfBarnaby.DISPLAY_NAME}'s Playing Strength", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RivalId.entries.forEach { rival ->
-                    RivalLevelChip(
-                        rival = rival,
-                        selected = settings.selectedRivalId == rival,
-                        onClick = { onSelectRival(rival) },
+                Difficulty.entries.forEach { level ->
+                    DifficultyChip(
+                        difficulty = level,
+                        selected = settings.difficulty == level,
+                        onClick = { onSelectDifficulty(level) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -782,7 +681,7 @@ private fun QuickMatchSetupSheet(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Text("Back to Table")
+            Text("Back to Board")
         }
         Spacer(Modifier.height(6.dp))
     }

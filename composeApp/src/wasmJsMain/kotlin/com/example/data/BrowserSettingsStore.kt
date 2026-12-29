@@ -1,8 +1,8 @@
 package com.example.data
 
 import com.example.audio.ParlorMusicTrack
+import com.example.model.Difficulty
 import com.example.model.PlayMode
-import com.example.model.RivalId
 import kotlinx.browser.window
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,18 +11,19 @@ import kotlinx.coroutines.flow.update
 
 class BrowserSettingsStore : ParlorSettingsStore {
     private object Keys {
-        const val DARK_PARLOR = "parlour_games_dark_parlor_mode"
-        const val TABLE_FINISH = "parlour_games_table_finish_id"
-        const val SELECTED_RIVAL = "parlour_games_selected_rival_id"
-        const val PLAY_MODE = "parlour_games_play_mode"
-        const val HAPTICS = "parlour_games_haptics_enabled"
-        const val SFX_ENABLED = "parlour_games_sfx_enabled"
-        const val MUSIC_ENABLED = "parlour_games_music_enabled"
-        const val MUSIC_TRACK = "parlour_games_music_track"
-        const val MUSIC_VOLUME = "parlour_games_music_volume"
-        const val SHOW_COORDINATES = "parlour_games_show_coordinates"
-        const val SHOW_BANTER = "parlour_games_show_banter"
-        const val CHECKERS_FORCED_JUMPS = "parlour_games_checkers_forced_jumps"
+        const val DARK_PARLOR = "parlour_chess_dark_parlor_mode"
+        const val TABLE_FINISH = "parlour_chess_table_finish_id"
+        const val DIFFICULTY = "parlour_chess_difficulty"
+        const val PLAY_MODE = "parlour_chess_play_mode"
+        const val HAPTICS = "parlour_chess_haptics_enabled"
+        const val SFX_ENABLED = "parlour_chess_sfx_enabled"
+        const val MUSIC_ENABLED = "parlour_chess_music_enabled"
+        const val MUSIC_TRACK = "parlour_chess_music_track"
+        const val MUSIC_VOLUME = "parlour_chess_music_volume"
+        const val SHOW_COORDINATES = "parlour_chess_show_coordinates"
+        const val SHOW_COMMENTARY = "parlour_chess_show_commentary"
+        const val COMPLETED_LESSONS = "parlour_chess_completed_lessons"
+        const val LAST_LESSON_ID = "parlour_chess_last_lesson_id"
     }
 
     private val _settings = MutableStateFlow(loadInitial())
@@ -35,24 +36,35 @@ class BrowserSettingsStore : ParlorSettingsStore {
         runCatching { window.localStorage.setItem(key, value) }
     }
 
+    private fun removeKey(key: String) {
+        runCatching { window.localStorage.removeItem(key) }
+    }
+
     private fun loadInitial(): ParlorSettings {
-        val rival = RivalId.fromId(readString(Keys.SELECTED_RIVAL) ?: RivalId.DUCHESS.id)
+        val completedRaw = readString(Keys.COMPLETED_LESSONS).orEmpty()
+        val completed = completedRaw
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
         return ParlorSettings(
             darkParlorMode = readString(Keys.DARK_PARLOR)?.toBooleanStrictOrNull() ?: true,
             tableFinishId = readString(Keys.TABLE_FINISH) ?: "emerald",
-            selectedRivalId = rival,
-            difficulty = rival.defaultDifficulty,
+            difficulty = runCatching {
+                Difficulty.valueOf(readString(Keys.DIFFICULTY) ?: Difficulty.NOVICE.name)
+            }.getOrDefault(Difficulty.NOVICE),
             playMode = runCatching {
-                PlayMode.valueOf(readString(Keys.PLAY_MODE) ?: PlayMode.VS_RIVAL.name)
-            }.getOrDefault(PlayMode.VS_RIVAL),
+                PlayMode.valueOf(readString(Keys.PLAY_MODE) ?: PlayMode.VS_INSTRUCTOR.name)
+            }.getOrDefault(PlayMode.VS_INSTRUCTOR),
             hapticsEnabled = readString(Keys.HAPTICS)?.toBooleanStrictOrNull() ?: true,
             sfxEnabled = readString(Keys.SFX_ENABLED)?.toBooleanStrictOrNull() ?: true,
             musicEnabled = readString(Keys.MUSIC_ENABLED)?.toBooleanStrictOrNull() ?: true,
             musicTrack = ParlorMusicTrack.fromId(readString(Keys.MUSIC_TRACK) ?: ParlorMusicTrack.SHUFFLE.id),
             musicVolume = readString(Keys.MUSIC_VOLUME)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0.45f,
             showCoordinates = readString(Keys.SHOW_COORDINATES)?.toBooleanStrictOrNull() ?: true,
-            showBanter = readString(Keys.SHOW_BANTER)?.toBooleanStrictOrNull() ?: true,
-            checkersForcedJumps = readString(Keys.CHECKERS_FORCED_JUMPS)?.toBooleanStrictOrNull() ?: true
+            showCommentary = readString(Keys.SHOW_COMMENTARY)?.toBooleanStrictOrNull() ?: true,
+            completedLessonIds = completed,
+            lastLessonId = readString(Keys.LAST_LESSON_ID)?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -66,19 +78,14 @@ class BrowserSettingsStore : ParlorSettingsStore {
         _settings.update { it.copy(tableFinishId = finishId) }
     }
 
-    override suspend fun setSelectedRival(rival: RivalId) {
-        writeString(Keys.SELECTED_RIVAL, rival.id)
-        _settings.update { it.copy(selectedRivalId = rival, difficulty = rival.defaultDifficulty) }
+    override suspend fun setDifficulty(difficulty: Difficulty) {
+        writeString(Keys.DIFFICULTY, difficulty.name)
+        _settings.update { it.copy(difficulty = difficulty) }
     }
 
     override suspend fun setPlayMode(mode: PlayMode) {
         writeString(Keys.PLAY_MODE, mode.name)
         _settings.update { it.copy(playMode = mode) }
-    }
-
-    override suspend fun setCheckersForcedJumps(enabled: Boolean) {
-        writeString(Keys.CHECKERS_FORCED_JUMPS, enabled.toString())
-        _settings.update { it.copy(checkersForcedJumps = enabled) }
     }
 
     override suspend fun setHapticsEnabled(enabled: Boolean) {
@@ -112,8 +119,26 @@ class BrowserSettingsStore : ParlorSettingsStore {
         _settings.update { it.copy(showCoordinates = enabled) }
     }
 
-    override suspend fun setShowBanter(enabled: Boolean) {
-        writeString(Keys.SHOW_BANTER, enabled.toString())
-        _settings.update { it.copy(showBanter = enabled) }
+    override suspend fun setShowCommentary(enabled: Boolean) {
+        writeString(Keys.SHOW_COMMENTARY, enabled.toString())
+        _settings.update { it.copy(showCommentary = enabled) }
+    }
+
+    override suspend fun markLessonCompleted(lessonId: String) {
+        val updated = _settings.value.completedLessonIds + lessonId
+        writeString(Keys.COMPLETED_LESSONS, updated.joinToString(","))
+        _settings.update { it.copy(completedLessonIds = updated) }
+    }
+
+    override suspend fun setLastLessonId(lessonId: String?) {
+        if (lessonId == null) removeKey(Keys.LAST_LESSON_ID)
+        else writeString(Keys.LAST_LESSON_ID, lessonId)
+        _settings.update { it.copy(lastLessonId = lessonId) }
+    }
+
+    override suspend fun resetLessonProgress() {
+        removeKey(Keys.COMPLETED_LESSONS)
+        removeKey(Keys.LAST_LESSON_ID)
+        _settings.update { it.copy(completedLessonIds = emptySet(), lastLessonId = null) }
     }
 }

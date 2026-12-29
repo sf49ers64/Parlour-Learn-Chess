@@ -85,26 +85,18 @@ data class TableFinishPalette(
     val feltBottom: Color,
     val frameOuter: Color,
     val frameInner: Color,
-    val brassTrim: Color,
-    val reversiCellLight: Color,
-    val reversiCellDark: Color,
-    val connectFrame: Color,
-    val connectFrameDark: Color
+    val brassTrim: Color
 )
 
 val EmeraldBaizeTable = TableFinishPalette(
     id = "emerald",
     displayName = "Emerald Baize",
-    subtitle = "Classic card-club green",
+    subtitle = "Classic parlour club green",
     feltTop = Color(0xFF1F573C),
     feltBottom = Color(0xFF123424),
     frameOuter = Color(0xFF3E2415),
     frameInner = Color(0xFF613A22),
-    brassTrim = Color(0xFFD8AB4E),
-    reversiCellLight = Color(0xFF236646),
-    reversiCellDark = Color(0xFF1A5237),
-    connectFrame = Color(0xFF1F4D78),
-    connectFrameDark = Color(0xFF143554)
+    brassTrim = Color(0xFFD8AB4E)
 )
 
 val CrimsonParlorTable = TableFinishPalette(
@@ -115,26 +107,18 @@ val CrimsonParlorTable = TableFinishPalette(
     feltBottom = Color(0xFF421417),
     frameOuter = Color(0xFF361E14),
     frameInner = Color(0xFF593424),
-    brassTrim = Color(0xFFE5BC66),
-    reversiCellLight = Color(0xFF6E252B),
-    reversiCellDark = Color(0xFF561B20),
-    connectFrame = Color(0xFF6B2228),
-    connectFrameDark = Color(0xFF471418)
+    brassTrim = Color(0xFFE5BC66)
 )
 
 val AdmiraltyNavyTable = TableFinishPalette(
     id = "navy",
     displayName = "Admiralty Navy",
-    subtitle = "Captain's cabin table",
+    subtitle = "Deep midnight study felt",
     feltTop = Color(0xFF1F3C59),
     feltBottom = Color(0xFF12263B),
     frameOuter = Color(0xFF332318),
     frameInner = Color(0xFF563B27),
-    brassTrim = Color(0xFFE0B65B),
-    reversiCellLight = Color(0xFF244769),
-    reversiCellDark = Color(0xFF1B3752),
-    connectFrame = Color(0xFF1E3E5C),
-    connectFrameDark = Color(0xFF12273B)
+    brassTrim = Color(0xFFE0B65B)
 )
 
 val WalnutStudyTable = TableFinishPalette(
@@ -145,11 +129,7 @@ val WalnutStudyTable = TableFinishPalette(
     feltBottom = Color(0xFF2D1F15),
     frameOuter = Color(0xFF2D1B10),
     frameInner = Color(0xFF523522),
-    brassTrim = Color(0xFFDCA949),
-    reversiCellLight = Color(0xFF543C29),
-    reversiCellDark = Color(0xFF422E1F),
-    connectFrame = Color(0xFF5C3A21),
-    connectFrameDark = Color(0xFF3B2413)
+    brassTrim = Color(0xFFDCA949)
 )
 
 val AllTableFinishes = listOf(

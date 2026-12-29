@@ -7,15 +7,41 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
+data class GridPos(val row: Int, val col: Int) {
+    fun toAlgebraic(): String {
+        val file = ('a'.code + col).toChar()
+        val rank = 8 - row
+        return "$file$rank"
+    }
+
+    companion object {
+        fun fromAlgebraic(square: String): GridPos {
+            require(square.length == 2) { "Invalid square: $square" }
+            val col = square[0].lowercaseChar() - 'a'
+            val rank = square[1].digitToInt()
+            require(col in 0..7 && rank in 1..8) { "Out of bounds square: $square" }
+            return GridPos(row = 8 - rank, col = col)
+        }
+    }
+}
+
 enum class ChessColor { WHITE, BLACK }
 
-enum class ChessPieceType(val materialValue: Int, val symbolWhite: String, val symbolBlack: String) {
-    PAWN(100, "♙", "♟"),
-    KNIGHT(320, "♘", "♞"),
-    BISHOP(330, "♗", "♝"),
-    ROOK(500, "♖", "♜"),
-    QUEEN(900, "♕", "♛"),
-    KING(20000, "♔", "♚")
+enum class ChessPieceType(
+    val materialValue: Int,
+    val symbolWhite: String,
+    val symbolBlack: String,
+    val displayName: String
+) {
+    PAWN(100, "♙", "♟", "Pawn"),
+    KNIGHT(320, "♘", "♞", "Knight"),
+    BISHOP(330, "♗", "♝", "Bishop"),
+    ROOK(500, "♖", "♜", "Rook"),
+    QUEEN(900, "♕", "♛", "Queen"),
+    KING(20000, "♔", "♚", "King");
+
+    /** Solid Staunton glyph with Variation Selector-15 so browsers never substitute color emoji for pawns. */
+    val displayGlyph: String get() = "$symbolBlack\uFE0E"
 }
 
 data class ChessPiece(
@@ -88,6 +114,40 @@ object ChessEngine {
         }
         val start = ChessState(board = board)
         return start.copy(positionHistory = listOf(positionKey(start)))
+    }
+
+    /**
+     * Builds a valid [ChessState] from algebraic square placements (for example `"e1" to ChessPiece(...)`)
+     * for demonstrations and interactive exercises.
+     */
+    fun createPosition(
+        pieces: Map<String, ChessPiece>,
+        turn: ChessColor = ChessColor.WHITE,
+        castling: CastlingRights = CastlingRights(false, false, false, false),
+        enPassantSquare: String? = null,
+        lastMoveSquares: Pair<String, String>? = null,
+        statusNote: String = if (turn == ChessColor.WHITE) "White to move" else "Black to move"
+    ): ChessState {
+        val board = List(8) { MutableList<ChessPiece?>(8) { null } }
+        for ((sq, piece) in pieces) {
+            val pos = GridPos.fromAlgebraic(sq)
+            board[pos.row][pos.col] = piece
+        }
+        val inCheck = if (isKingAttacked(board, turn)) turn else null
+        val ep = enPassantSquare?.let { GridPos.fromAlgebraic(it) }
+        val lastMove = lastMoveSquares?.let { (f, t) ->
+            ChessMove(GridPos.fromAlgebraic(f), GridPos.fromAlgebraic(t))
+        }
+        val base = ChessState(
+            board = board.map { it.toList() },
+            turn = turn,
+            castling = castling,
+            enPassantTarget = ep,
+            lastMove = lastMove,
+            inCheckColor = inCheck,
+            statusNote = statusNote
+        )
+        return base.copy(positionHistory = listOf(positionKey(base)))
     }
 
     /** Board + side to move + castling + en passant square: what counts as "the same position". */
@@ -393,7 +453,7 @@ object ChessEngine {
         )
     }
 
-    private fun isKingAttacked(board: List<List<ChessPiece?>>, kingColor: ChessColor): Boolean {
+    fun isKingAttacked(board: List<List<ChessPiece?>>, kingColor: ChessColor): Boolean {
         var kingPos: GridPos? = null
         for (r in 0 until 8) {
             for (c in 0 until 8) {
@@ -409,7 +469,7 @@ object ChessEngine {
         return isSquareAttacked(board, kp, attacker)
     }
 
-    private fun isSquareAttacked(
+    fun isSquareAttacked(
         board: List<List<ChessPiece?>>,
         sq: GridPos,
         byColor: ChessColor

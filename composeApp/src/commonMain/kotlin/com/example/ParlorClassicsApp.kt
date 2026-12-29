@@ -9,6 +9,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -29,8 +31,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.resources.Res
-import com.example.resources.tab_parlor
-import com.example.resources.tab_rivals
+import com.example.resources.tab_lessons
+import com.example.resources.tab_practice
 import com.example.resources.tab_rules
 import com.example.resources.tab_settings
 import com.example.ui.screens.*
@@ -50,11 +52,18 @@ private data class ParlorNavItem(
 )
 
 private val parlorNavItems = listOf(
-    ParlorNavItem(ParlorTab.PARLOR, Res.string.tab_parlor, Icons.Rounded.GridView, Icons.Outlined.GridView),
-    ParlorNavItem(ParlorTab.RIVALS, Res.string.tab_rivals, Icons.Rounded.Face, Icons.Outlined.Face),
-    ParlorNavItem(ParlorTab.RULEBOOK, Res.string.tab_rules, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
+    ParlorNavItem(ParlorTab.LESSONS, Res.string.tab_lessons, Icons.Rounded.School, Icons.Outlined.School),
+    ParlorNavItem(ParlorTab.PRACTICE, Res.string.tab_practice, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports),
+    ParlorNavItem(
+        ParlorTab.REFERENCE,
+        Res.string.tab_rules,
+        Icons.AutoMirrored.Rounded.MenuBook,
+        Icons.AutoMirrored.Outlined.MenuBook
+    ),
     ParlorNavItem(ParlorTab.TABLE, Res.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 )
+
+private enum class RootDestination { HALL, LESSON, PRACTICE }
 
 @Composable
 fun ParlorClassicsApp(
@@ -62,6 +71,12 @@ fun ParlorClassicsApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val finish = AllTableFinishes.find { it.id == uiState.settings.tableFinishId } ?: EmeraldBaizeTable
+
+    val destination = when {
+        uiState.activeLesson != null -> RootDestination.LESSON
+        uiState.activePracticeBoard != null -> RootDestination.PRACTICE
+        else -> RootDestination.HALL
+    }
 
     ParlorClassicsTheme(
         darkTheme = uiState.settings.darkParlorMode,
@@ -72,21 +87,36 @@ fun ParlorClassicsApp(
             color = MaterialTheme.colorScheme.background
         ) {
             AnimatedContent(
-                targetState = uiState.activeBoard != null,
+                targetState = destination,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "parlor_root_transition"
-            ) { inGame ->
-                val board = uiState.activeBoard
-                if (inGame && board != null) {
-                    ActiveGameTableScreen(
-                        uiState = uiState,
-                        activeBoard = board,
-                        viewModel = viewModel
-                    )
-                } else {
-                    ParlorHallScaffold(
-                        viewModel = viewModel
-                    )
+            ) { target ->
+                when (target) {
+                    RootDestination.LESSON -> {
+                        val session = uiState.activeLesson
+                        if (session != null) {
+                            ActiveLessonScreen(
+                                uiState = uiState,
+                                session = session,
+                                viewModel = viewModel
+                            )
+                        } else {
+                            ParlorHallScaffold(viewModel = viewModel)
+                        }
+                    }
+                    RootDestination.PRACTICE -> {
+                        val board = uiState.activePracticeBoard
+                        if (board != null) {
+                            ActiveGameTableScreen(
+                                uiState = uiState,
+                                chessState = board,
+                                viewModel = viewModel
+                            )
+                        } else {
+                            ParlorHallScaffold(viewModel = viewModel)
+                        }
+                    }
+                    RootDestination.HALL -> ParlorHallScaffold(viewModel = viewModel)
                 }
             }
         }
@@ -134,7 +164,6 @@ private fun ParlorHallScaffold(
                 )
             }
         } else {
-            // Hide the bottom bar while scrolling down, bring it back on any scroll up.
             var bottomBarVisible by remember { mutableStateOf(true) }
             val hideOnScroll = remember {
                 object : NestedScrollConnection {
@@ -203,38 +232,36 @@ private fun ParlorTabBody(
         label = "parlor_tab_transition"
     ) { tab ->
         when (tab) {
-            ParlorTab.PARLOR -> ParlorCabinetScreen(
+            ParlorTab.LESSONS -> LessonsPathScreen(
                 uiState = uiState,
-                onPlayGame = { viewModel.startGame(it) },
+                onOpenLesson = { viewModel.openLesson(it) },
+                onContinueRecommended = { viewModel.openRecommendedLesson() },
+                onOpenPractice = { viewModel.selectTab(ParlorTab.PRACTICE) }
+            )
+            ParlorTab.PRACTICE -> PracticeHallScreen(
+                uiState = uiState,
                 onSelectPlayMode = { viewModel.setPlayMode(it) },
-                onSelectRival = { viewModel.setSelectedRival(it) }
+                onSelectDifficulty = { viewModel.setDifficulty(it) },
+                onStartPracticeMatch = { viewModel.startPracticeMatch() },
+                onGoToLessons = { viewModel.selectTab(ParlorTab.LESSONS) }
             )
-            ParlorTab.RIVALS -> RivalsGalleryScreen(
-                uiState = uiState,
-                onSelectRival = { viewModel.setSelectedRival(it) },
-                onChallengeRival = { rival, game ->
-                    viewModel.setSelectedRival(rival)
-                    viewModel.startGame(game)
-                }
-            )
-            ParlorTab.RULEBOOK -> RulebookLibraryScreen(
-                selectedGame = uiState.selectedRulebookGame,
-                onSelectGame = { viewModel.selectRulebookGame(it) },
-                onPlayGame = { viewModel.startGame(it) }
+            ParlorTab.REFERENCE -> ChessReferenceScreen(
+                onStartPractice = { viewModel.startPracticeMatch() },
+                onContinueLessons = { viewModel.selectTab(ParlorTab.LESSONS) }
             )
             ParlorTab.TABLE -> TableSettingsScreen(
                 uiState = uiState,
                 onToggleDarkMode = { viewModel.setDarkParlorMode(it) },
                 onSelectFinish = { viewModel.setTableFinish(it) },
                 onToggleHaptics = { viewModel.setHapticsEnabled(it) },
-                onToggleCheckersForcedJumps = { viewModel.setCheckersForcedJumps(it) },
                 onToggleSfx = { viewModel.setSfxEnabled(it) },
                 onToggleMusic = { viewModel.setMusicEnabled(it) },
                 onSelectMusicTrack = { viewModel.setMusicTrack(it) },
                 onChangeMusicVolume = { viewModel.previewMusicVolume(it) },
                 onChangeMusicVolumeFinished = { viewModel.commitMusicVolume() },
                 onToggleCoordinates = { viewModel.setShowCoordinates(it) },
-                onToggleBanter = { viewModel.setShowBanter(it) }
+                onToggleCommentary = { viewModel.setShowCommentary(it) },
+                onResetProgress = { viewModel.resetAllLessonProgress() }
             )
         }
     }
