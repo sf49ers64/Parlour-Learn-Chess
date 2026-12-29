@@ -332,6 +332,8 @@ class ParlorViewModel(
                     exerciseBoard = ex.initialState,
                     exerciseSolvedIds = session.exerciseSolvedIds - ex.id,
                     exerciseHintVisible = false,
+                    selectedQuizOption = null,
+                    quizSolved = false,
                     coachMessage = ex.prompt,
                     coachTone = LessonFeedbackTone.NEUTRAL
                 )
@@ -554,6 +556,7 @@ class ParlorViewModel(
 
     fun answerLessonQuiz(optionIndex: Int) {
         val session = _uiState.value.activeLesson ?: return
+        if (!session.allExercisesSolved) return
         val q = session.lesson.knowledgeCheck
         if (optionIndex !in q.options.indices) return
 

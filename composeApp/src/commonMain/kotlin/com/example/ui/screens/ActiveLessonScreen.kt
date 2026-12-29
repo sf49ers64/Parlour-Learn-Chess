@@ -754,6 +754,10 @@ private fun LessonKnowledgeCheckCard(
     onSelectOption: (Int) -> Unit
 ) {
     val question = session.lesson.knowledgeCheck
+    val isUnlocked = session.allExercisesSolved
+    val solvedCount = session.exerciseSolvedIds.size
+    val totalCount = session.lesson.exercises.size
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -781,9 +785,17 @@ private fun LessonKnowledgeCheckCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (session.quizSolved) Icons.Rounded.CheckCircle else Icons.Rounded.Quiz,
-                        contentDescription = null,
-                        tint = if (session.quizSolved) EmeraldBaizeLight else MaterialTheme.colorScheme.primary
+                        imageVector = when {
+                            !isUnlocked -> Icons.Rounded.Lock
+                            session.quizSolved -> Icons.Rounded.CheckCircle
+                            else -> Icons.Rounded.Quiz
+                        },
+                        contentDescription = if (!isUnlocked) "Locked" else null,
+                        tint = when {
+                            !isUnlocked -> MaterialTheme.colorScheme.onSurfaceVariant
+                            session.quizSolved -> EmeraldBaizeLight
+                            else -> MaterialTheme.colorScheme.primary
+                        }
                     )
                     Text(
                         text = "4. Knowledge Check",
@@ -791,30 +803,76 @@ private fun LessonKnowledgeCheckCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                if (session.quizSolved) {
-                    Text(
-                        text = "Correct",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = EmeraldBaizeLight
-                    )
+                when {
+                    !isUnlocked -> {
+                        Text(
+                            text = "Locked",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("quiz_locked_label")
+                        )
+                    }
+                    session.quizSolved -> {
+                        Text(
+                            text = "Correct",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EmeraldBaizeLight
+                        )
+                    }
+                }
+            }
+
+            if (!isUnlocked) {
+                Surface(
+                    color = BrassGoldContainer.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quiz_locked_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = BrassGoldBright,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (totalCount == 1) {
+                                "Complete the guided board exercise above to unlock this knowledge check."
+                            } else {
+                                "Complete all $totalCount guided board exercises above ($solvedCount/$totalCount solved) to unlock this knowledge check."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WarmIvory
+                        )
+                    }
                 }
             }
 
             Text(
                 text = question.prompt,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (isUnlocked) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
             )
 
             question.options.forEachIndexed { idx, optionText ->
-                val isSelected = session.selectedQuizOption == idx
+                val isSelected = isUnlocked && session.selectedQuizOption == idx
                 val isCorrectChoice = idx == question.correctIndex
                 val bgColor = when {
+                    !isUnlocked -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.35f)
                     isSelected && isCorrectChoice -> EmeraldContainer.copy(alpha = 0.85f)
                     isSelected && !isCorrectChoice -> CrimsonContainer.copy(alpha = 0.78f)
                     else -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f)
                 }
                 val borderColor = when {
+                    !isUnlocked -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                     isSelected && isCorrectChoice -> EmeraldBaizeLight
                     isSelected && !isCorrectChoice -> CrimsonVelvet
                     else -> MaterialTheme.colorScheme.outlineVariant
@@ -827,6 +885,7 @@ private fun LessonKnowledgeCheckCard(
                         .clip(RoundedCornerShape(14.dp))
                         .selectable(
                             selected = isSelected,
+                            enabled = isUnlocked,
                             role = Role.RadioButton,
                             onClick = { onSelectOption(idx) }
                         )
@@ -844,12 +903,14 @@ private fun LessonKnowledgeCheckCard(
                     ) {
                         Icon(
                             imageVector = when {
+                                !isUnlocked -> Icons.Rounded.Lock
                                 isSelected && isCorrectChoice -> Icons.Rounded.CheckCircle
                                 isSelected -> Icons.Rounded.Cancel
                                 else -> Icons.Rounded.RadioButtonUnchecked
                             },
                             contentDescription = null,
                             tint = when {
+                                !isUnlocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                 isSelected && isCorrectChoice -> EmeraldBaizeLight
                                 isSelected -> CrimsonVelvet
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -859,13 +920,17 @@ private fun LessonKnowledgeCheckCard(
                         Text(
                             text = optionText,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isSelected) WarmIvory else MaterialTheme.colorScheme.onSurface
+                            color = when {
+                                !isUnlocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
+                                isSelected -> WarmIvory
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
                         )
                     }
                 }
             }
 
-            if (session.selectedQuizOption != null) {
+            if (isUnlocked && session.selectedQuizOption != null) {
                 Text(
                     text = if (session.quizSolved) "${ProfBarnaby.DISPLAY_NAME}: ${question.correctFeedback}"
                     else "${ProfBarnaby.DISPLAY_NAME}: ${question.incorrectFeedback}",

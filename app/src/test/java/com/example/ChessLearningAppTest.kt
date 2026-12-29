@@ -272,15 +272,24 @@ class ChessLearningAppTest {
         advanceUntilIdle()
         assertEquals("board_and_objective", vm.uiState.value.activeLesson?.lesson?.id)
 
+        // Knowledge check cannot be answered before guided exercises are completed
+        vm.answerLessonQuiz(0)
+        assertNull(vm.uiState.value.activeLesson?.selectedQuizOption)
+        assertFalse(vm.uiState.value.activeLesson!!.quizSolved)
+        assertEquals(0, vm.uiState.value.completedLessonsCount)
+
         // Exercise 1 (TapSquare e4): wrong square gives coordinate warning
         vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("d4"))
         assertEquals(LessonFeedbackTone.WARNING, vm.uiState.value.activeLesson?.coachTone)
         assertFalse(vm.uiState.value.activeLesson!!.isCurrentExerciseSolved)
 
-        // Correct square e4 solves Exercise 1
+        // Correct square e4 solves Exercise 1, but Exercise 2 is still unfinished so quiz stays locked
         vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("e4"))
         assertTrue(vm.uiState.value.activeLesson!!.isCurrentExerciseSolved)
         assertEquals(LessonFeedbackTone.SUCCESS, vm.uiState.value.activeLesson?.coachTone)
+        vm.answerLessonQuiz(0)
+        assertNull(vm.uiState.value.activeLesson?.selectedQuizOption)
+        assertFalse(vm.uiState.value.activeLesson!!.quizSolved)
 
         // Switch to Exercise 2 (PlayMove e2->e4)
         vm.selectExercise(1)
