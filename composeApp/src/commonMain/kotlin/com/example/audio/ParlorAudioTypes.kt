@@ -24,56 +24,46 @@ enum class ParlorMusicScene {
 enum class ParlorMusicTrack(
     val id: String,
     val displayName: String,
-    val subtitle: String,
-    val webFileName: String? = null
+    val subtitle: String
 ) {
     SHUFFLE(
         id = "shuffle",
         displayName = "Random Shuffle",
-        subtitle = "Randomly cycles through all 6 in-game songs",
-        webFileName = null
+        subtitle = "Randomly cycles through all 6 in-game songs"
     ),
     EVENING_WALTZ(
         id = "evening_waltz",
         displayName = "Evening Waltz",
-        subtitle = "Warm chamber 3/4 waltz",
-        webFileName = "music/music_game_01_evening_waltz.mp3"
+        subtitle = "Warm chamber 3/4 waltz"
     ),
     FIRESIDE_RAGTIME(
         id = "fireside_ragtime",
         displayName = "Fireside Ragtime",
-        subtitle = "Breezy vintage parlour stride",
-        webFileName = "music/music_game_02_fireside_ragtime.mp3"
+        subtitle = "Breezy vintage parlour stride"
     ),
     VELVET_NOCTURNE(
         id = "velvet_nocturne",
         displayName = "Velvet Nocturne",
-        subtitle = "Late-night jazz lounge",
-        webFileName = "music/music_game_03_velvet_nocturne.mp3"
+        subtitle = "Late-night jazz lounge"
     ),
     EMERALD_BOSSA(
         id = "emerald_bossa",
         displayName = "Emerald Bossa",
-        subtitle = "Warm lounge bossa nova",
-        webFileName = "music/music_game_04_emerald_bossa.mp3"
+        subtitle = "Warm lounge bossa nova"
     ),
     CANDLELIGHT_MINUET(
         id = "candlelight_minuet",
         displayName = "Candlelight Minuet",
-        subtitle = "Gentle classical parlour minuet",
-        webFileName = "music/music_game_05_candlelight_minuet.mp3"
+        subtitle = "Gentle classical parlour minuet"
     ),
     BRASS_LAMP_SWING(
         id = "brass_lamp_swing",
         displayName = "Brass Lamp Swing",
-        subtitle = "Upbeat club swing",
-        webFileName = "music/music_game_06_brass_lamp_swing.mp3"
+        subtitle = "Upbeat club swing"
     );
 
     companion object {
-        const val MENU_WEB_FILE = "music/music_menu_grand_overture.mp3"
-
-        val gameTracks: List<ParlorMusicTrack> = entries.filter { it.webFileName != null }
+        val gameTracks: List<ParlorMusicTrack> = entries.filter { it != SHUFFLE }
 
         fun fromId(id: String): ParlorMusicTrack =
             entries.find { it.id == id } ?: SHUFFLE
@@ -117,8 +107,7 @@ class GameplayShuffleBag {
 }
 
 /**
- * Shared procedural tabletop sound effect synthesizer used by both Android (AudioTrack)
- * and Web (Web Audio API).
+ * Procedural tabletop sound effect synthesizer rendered to PCM16 for Android AudioTrack.
  */
 object ParlorSfxSynthesizer {
     const val SAMPLE_RATE = 22050
