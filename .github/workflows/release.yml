@@ -68,7 +68,7 @@ jobs:
 
       - name: Name the APK after the version
         if: steps.version.outputs.skip == 'false'
-        run: cp app/build/outputs/apk/debug/app-debug.apk "Parlour-Games-${{ steps.version.outputs.tag }}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "Parlour-Learn-Chess-${{ steps.version.outputs.tag }}.apk"
 
       - name: Publish release
         if: steps.version.outputs.skip == 'false'
@@ -77,5 +77,5 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Parlour - Learn Chess ${{ steps.version.outputs.tag }}
-          files: Parlour-Games-${{ steps.version.outputs.tag }}.apk
+          files: Parlour-Learn-Chess-${{ steps.version.outputs.tag }}.apk
           generate_release_notes: true
