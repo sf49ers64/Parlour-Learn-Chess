@@ -1087,6 +1087,7 @@ object ChessCurriculum {
             pieces = mapOf(
                 "g1" to wp(ChessPieceType.KING),
                 "b5" to wp(ChessPieceType.BISHOP),
+                "a4" to wp(ChessPieceType.PAWN),
                 "f2" to wp(ChessPieceType.PAWN),
                 "g2" to wp(ChessPieceType.PAWN),
                 "h2" to wp(ChessPieceType.PAWN),
@@ -1098,7 +1099,7 @@ object ChessCurriculum {
             ),
             turn = ChessColor.BLACK,
             lastMoveSquares = "f1" to "b5",
-            statusNote = "Absolute Pin! Black's Queen on d7 is pinned to the King on e8."
+            statusNote = "Absolute Pin! Protected by a4, Bb5 pins Black's Queen to the King."
         )
         val discoveredDemo = ChessEngine.createPosition(
             pieces = mapOf(
@@ -1137,6 +1138,7 @@ object ChessCurriculum {
             pieces = mapOf(
                 "g1" to wp(ChessPieceType.KING),
                 "f1" to wp(ChessPieceType.BISHOP),
+                "a4" to wp(ChessPieceType.PAWN),
                 "f2" to wp(ChessPieceType.PAWN),
                 "g2" to wp(ChessPieceType.PAWN),
                 "h2" to wp(ChessPieceType.PAWN),
@@ -1146,7 +1148,7 @@ object ChessCurriculum {
                 "g7" to bp(ChessPieceType.PAWN),
                 "h7" to bp(ChessPieceType.PAWN)
             ),
-            statusNote = "Pin Black's Queen against Black's King."
+            statusNote = "Pin Black's Queen against Black's King using your a4 pawn for support."
         )
         val exDiscovered = ChessEngine.createPosition(
             pieces = mapOf(
@@ -1179,7 +1181,7 @@ object ChessCurriculum {
                 ),
                 LessonSection(
                     "The Pin",
-                    "A pin attacks an enemy piece that shields a more valuable piece behind it along a rank, file, or diagonal. When the shielded piece is the King, it is an absolute pin—the pinned piece is legally forbidden from moving off the line."
+                    "A pin attacks an enemy piece that shields a more valuable piece behind it along a rank, file, or diagonal. When the shielded piece is the King, it is an absolute pin—the pinned piece is legally forbidden from moving off the line. Always make sure your pinning piece is protected if the pinned piece can capture along the line!"
                 ),
                 LessonSection(
                     "The Discovered Attack",
@@ -1196,9 +1198,9 @@ object ChessCurriculum {
                 ),
                 BoardDemoStep(
                     title = "The Absolute Pin",
-                    explanation = "Bb5 pins Black's Queen on d7 directly to the King on e8. The Queen cannot move off the diagonal without exposing the King to check.",
+                    explanation = "Bb5—protected by the pawn on a4—pins Black's Queen on d7 directly to the King on e8. The Queen cannot leave the diagonal, and even Qxb5 loses the Queen to axb5!",
                     state = pinDemo,
-                    focusSquares = sqSet("b5"),
+                    focusSquares = sqSet("a4", "b5"),
                     targetSquares = sqSet("d7", "e8")
                 ),
                 BoardDemoStep(
@@ -1225,14 +1227,14 @@ object ChessCurriculum {
                 ChessExercise(
                     id = "ex_9_pin",
                     title = "Pin the Queen to the King",
-                    prompt = "Slide your Bishop from f1 to pin Black's Queen on d7 directly against the Black King on e8!",
+                    prompt = "Slide your Bishop from f1 to b5—where your a4 pawn defends it—to pin Black's Queen on d7 against the Black King on e8!",
                     initialState = exPin,
                     goal = ExerciseGoal.PlayMove(
                         acceptedMoves = listOf(Triple(sq("f1"), sq("b5"), null))
                     ),
-                    hintText = "Move your Bishop from f1 to b5 along the diagonal.",
-                    successFeedback = "Razor-sharp pin! Black's Queen is frozen along the a4–e8 diagonal and cannot escape.",
-                    legalButWrongFeedback = "Align your Bishop on the same diagonal as Black's Queen (d7) and King (e8)."
+                    hintText = "Move your Bishop from f1 to b5 along the diagonal, backed by your a4 pawn.",
+                    successFeedback = "Razor-sharp pin! Protected by your a4 pawn, Bb5 traps Black's Queen—even Qxb5 loses the Queen to axb5!",
+                    legalButWrongFeedback = "Align your Bishop on b5, protected by your a4 pawn, along the same diagonal as Black's Queen (d7) and King (e8)."
                 ),
                 ChessExercise(
                     id = "ex_9_discovered",

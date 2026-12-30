@@ -244,6 +244,20 @@ class ChessLearningAppTest {
         assertTrue(afterPromo.promoted)
         assertEquals(ChessPieceType.QUEEN, afterPromo.state.board[0][0]?.type)
 
+        // Lesson 9: Pin on b5 is defended by White's a4 pawn and restricts Qd7 to the b5-e8 diagonal
+        val pinEx = ChessCurriculum.byId("common_tactics")!!.exercises[1]
+        val pinMove = ChessEngine.legalMovesFrom(pinEx.initialState, GridPos.fromAlgebraic("f1"))
+            .first { it.to == GridPos.fromAlgebraic("b5") }
+        val afterPin = ChessEngine.applyMove(pinEx.initialState, pinMove).state
+        assertTrue(
+            "Pinning Bishop on b5 must be defended so Qxb5 loses the Queen",
+            ChessEngine.isSquareAttacked(afterPin.board, GridPos.fromAlgebraic("b5"), ChessColor.WHITE)
+        )
+        val pinnedQueenTargets = ChessEngine.legalMovesFrom(afterPin, GridPos.fromAlgebraic("d7"))
+            .map { it.to.toAlgebraic() }
+            .toSet()
+        assertEquals(setOf("c6", "b5"), pinnedQueenTargets)
+
         // Lesson 9: Discovered check puts Black King in check while attacking a8
         val discEx = ChessCurriculum.byId("common_tactics")!!.exercises[2]
         val discMove = ChessEngine.legalMovesFrom(discEx.initialState, GridPos.fromAlgebraic("e6"))
