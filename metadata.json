@@ -1,6 +1,6 @@
 {
   "name": "Learn Chess",
-  "description": "An interactive chess-learning app for Android guided by Prof Barnaby, featuring structured lessons, visual demonstrations, live chessboard exercises, knowledge checks, and practice matches.",
+  "description": "An interactive chess-learning app for Android and the web guided by Prof Barnaby, featuring structured lessons, visual demonstrations, live chessboard exercises, knowledge checks, and practice matches.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

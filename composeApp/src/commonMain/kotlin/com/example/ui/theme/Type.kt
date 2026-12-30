@@ -34,7 +34,7 @@ val JetBrainsMonoFont: FontFamily
         Font(Res.font.jetbrains_mono, FontWeight.Bold)
     )
 
-/** Subsetted DejaVu Sans font covering Chess piece glyphs. */
+/** Subsetted DejaVu Sans font covering Chess piece glyphs for cross-platform Android and Wasm rendering. */
 val ParlorSymbolsFont: FontFamily
     @Composable get() = FontFamily(
         Font(Res.font.parlor_symbols, FontWeight.Normal),

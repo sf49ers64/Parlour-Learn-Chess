@@ -1,8 +1,8 @@
 # Parlour - Learn Chess
 
-An interactive chess-learning app for Android, set on a warm walnut-and-maple parlour study table with **Prof Barnaby** as your sole instructor.
+An interactive chess-learning app for Android and the web, set on a warm walnut-and-maple parlour study table with **Prof Barnaby** as your sole instructor.
 
-Requires Android 7.0 or later.
+Android app requires Android 7.0 or later.
 
 ---
 
@@ -27,16 +27,16 @@ Ten ordered, interactive lessons take learners from the fundamentals of the boar
 
 - **Guided by Prof Barnaby.** Prof Barnaby leads every lesson, reacts to legal and illegal exercise moves, offers hints, and sits across the Practice Table.
 - **Full-rules interactive chessboard.** Legal move validation, check alerts, castling, en passant, pawn promotion chooser, stalemate, insufficient material, threefold repetition, and fifty-move rule detection.
-- **Progress tracking.** See completed lessons, what comes next, and revisit or restart any lesson anytime. Progress persists locally via Android DataStore.
+- **Progress tracking.** See completed lessons, what comes next, and revisit or restart any lesson anytime. Progress persists locally via Android DataStore and browser `localStorage`.
 - **Practice Table.** Play full practice chess games against Prof Barnaby (Novice, Club, or Master) or Pass & Play, with undo, hints, and draw offers.
 - **Chess Rulebook & Table Customization.** Quick piece-value reference, four baize table finishes (Emerald Baize, Crimson Velvet, Admiralty Navy, Walnut Study), Evening Parlour lighting, board coordinates, haptics, and original soundtrack controls.
 - **No ads, no account, no internet needed.**
 
 ## Building from source
 
-Built with Kotlin and Jetpack Compose (`:composeApp` Android library module + `:app` Android shell). You'll need JDK 21 and the Android SDK (platform 37).
+Built with Kotlin and Compose Multiplatform (`:composeApp` shared module targeting Android and Kotlin/Wasm, plus the `:app` Android shell). You'll need JDK 21 and the Android SDK (platform 37).
 
-### Android APK
+### Android
 
 ```sh
 ./gradlew :app:assembleDebug
@@ -49,6 +49,14 @@ The APK lands in `app/build/outputs/apk/debug/`.
 ```sh
 ./gradlew :app:testDebugUnitTest
 ```
+
+### Web (Browser / WebAssembly)
+
+```sh
+./gradlew :composeApp:wasmJsBrowserDistribution
+```
+
+The static web app lands in `composeApp/build/dist/wasmJs/productionExecutable/`.
 
 ## License
 
