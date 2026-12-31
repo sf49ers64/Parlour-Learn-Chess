@@ -517,12 +517,15 @@ class ParlorViewModel(
         val goal = ex.goal as? ExerciseGoal.PlayMove ?: return
         val step = ChessEngine.applyMove(session.exerciseBoard, move)
 
-        val matchesTarget = goal.acceptedMoves.any { (from, to, reqPromo) ->
-            move.from == from && move.to == to && (reqPromo == null || move.promotion == reqPromo)
+        val matchesTarget = if (goal.requireCheckmate) {
+            step.state.outcome == MatchOutcome.PLAYER_ONE_WIN
+        } else {
+            goal.acceptedMoves.any { (from, to, reqPromo) ->
+                move.from == from && move.to == to && (reqPromo == null || move.promotion == reqPromo)
+            }
         }
-        val meetsMateRule = !goal.requireCheckmate || step.state.outcome == MatchOutcome.PLAYER_ONE_WIN
 
-        if (matchesTarget && meetsMateRule) {
+        if (matchesTarget) {
             val updatedSolved = session.exerciseSolvedIds + ex.id
             val updatedSession = session.copy(
                 exerciseBoard = step.state,

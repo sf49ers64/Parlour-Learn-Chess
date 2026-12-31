@@ -1365,12 +1365,20 @@ object ChessCurriculum {
                     prompt = "Your King on f7 supports the attack. Deliver checkmate in one move with your Queen—and beware of stalemate on g6!",
                     initialState = mateVsStalemate,
                     goal = ExerciseGoal.PlayMove(
-                        acceptedMoves = listOf(Triple(sq("g5"), sq("g7"), null)),
+                        acceptedMoves = listOf(
+                            Triple(sq("g5"), sq("g7"), null),
+                            Triple(sq("g5"), sq("g8"), null),
+                            Triple(sq("g5"), sq("h6"), null),
+                            Triple(sq("g5"), sq("h5"), null),
+                            Triple(sq("g5"), sq("h4"), null)
+                        ),
+                        hintFrom = sq("g5"),
+                        hintTo = sq("g7"),
                         requireCheckmate = true
                     ),
-                    hintText = "Move your Queen from g5 to g7, where your King on f7 protects her.",
-                    successFeedback = "Checkmate! Protected by your King on f7, the Queen seals every escape square cleanly.",
-                    legalButWrongFeedback = "That does not deliver checkmate. Bring your Queen to g7 right in front of the Black King, backed by your King on f7!"
+                    hintText = "Deliver checkmate with your Queen—for example, g5 to g7 or g8 (backed by your King on f7), or along the h-file.",
+                    successFeedback = "Checkmate! With your King on f7 sealing the escape squares, your Queen finishes the endgame cleanly.",
+                    legalButWrongFeedback = "That does not deliver checkmate. Use your Queen and supporting King on f7 to check Black's King with zero escape squares!"
                 )
             ),
             knowledgeCheck = KnowledgeCheckQuestion(

@@ -366,7 +366,19 @@ class ChessLearningAppTest {
         assertTrue(sessionAfterStalemate.coachMessage.contains("stalemate", ignoreCase = true))
         assertFalse(sessionAfterStalemate.isCurrentExerciseSolved)
 
-        // Learner then plays Qg5->g7# -> solved!
+        // Non-mating check Qg5->f6+ is rejected
+        vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("g5"))
+        vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("f6"))
+        assertEquals(LessonFeedbackTone.WARNING, vm.uiState.value.activeLesson?.coachTone)
+        assertFalse(vm.uiState.value.activeLesson!!.isCurrentExerciseSolved)
+
+        // Learner plays Qg5->g8# -> accepted as checkmate!
+        vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("g5"))
+        vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("g8"))
+        assertTrue(vm.uiState.value.activeLesson!!.isCurrentExerciseSolved)
+
+        // Reset and verify Qg5->g7# is also accepted
+        vm.resetCurrentExercise()
         vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("g5"))
         vm.onLessonBoardSquareTap(GridPos.fromAlgebraic("g7"))
         assertTrue(vm.uiState.value.activeLesson!!.isCurrentExerciseSolved)
